@@ -1,14 +1,14 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 0e4c91042..acf2471ec 100644
+index c76cd08b0..0b4e7f28d 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -4298,6 +4298,18 @@ dependencies = [
+@@ -4959,6 +4959,18 @@ dependencies = [
   "thiserror 2.0.21",
  ]
  
 +[[package]]
 +name = "pdfcraft-android"
-+version = "0.21.1"
++version = "0.22.0"
 +dependencies = [
 + "eframe",
 + "egui",
@@ -20,8 +20,16 @@ index 0e4c91042..acf2471ec 100644
 +
  [[package]]
  name = "pdfcraft-annot"
- version = "0.21.1"
-@@ -8266,7 +8278,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+ version = "0.22.0"
+@@ -5469,6 +5481,7 @@ dependencies = [
+  "pdfcraft-render",
+  "pdfcraft-xfa",
+  "plist",
++ "png 0.18.1",
+  "pollster 1.0.1",
+  "proptest",
+  "rfd",
+@@ -8947,7 +8960,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
  [[package]]
  name = "winit"
  version = "0.30.13"
@@ -30,17 +38,17 @@ index 0e4c91042..acf2471ec 100644
   "ahash",
   "android-activity",
 diff --git a/Cargo.toml b/Cargo.toml
-index 752f58047..a358a8015 100644
+index f587a202d..4cbb2ac9a 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -170,4 +170,4 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
+@@ -194,4 +194,4 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
  eframe = { git = "https://github.com/storytold/egui.git", rev = "725a39fca940f77149ffbb9c58eef405a16997bc" }
  egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "725a39fca940f77149ffbb9c58eef405a16997bc" }
  egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "725a39fca940f77149ffbb9c58eef405a16997bc" }
 -winit = { git = "https://github.com/storytold/winit.git", rev = "a517b3846ee8457d84ee4975110bfda6797c44dc" }
 +winit = { path = "vendor/winit" }
 diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
-index 77132de42..40a857528 100644
+index d77cd6218..185798096 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
 @@ -31,7 +31,10 @@ pdfcraft-platform = { workspace = true }
@@ -55,17 +63,19 @@ index 77132de42..40a857528 100644
  serde = { workspace = true }
  serde_json = { workspace = true }
  log = { workspace = true }
-@@ -44,7 +47,8 @@ web-time = { workspace = true }
+@@ -44,8 +47,10 @@ web-time = { workspace = true }
  # Hands rendered rasters to egui as its pixels, without copying; already in the tree through egui and wgpu.
  bytemuck = { version = "1", features = ["extern_crate_alloc"] }
  
 -rfd = { workspace = true }
+ craft-image-codecs = { workspace = true }
 +# The desktop file dialogs: on Android the same calls are answered by `crate::rfd` instead, which
 +# the host implements (src/rfd.rs), so the real crate is not built there at all.
- png = "0.18"
++png = "0.18"
  base64 = "0.23"
  # Unicode bidi paragraph segmentation for right-to-left comment wrapping; egui 0.37's epaint owns
-@@ -58,10 +62,30 @@ skrifa = "0.44"
+ # display reordering. Already in the tree through egui’s epaint.
+@@ -58,10 +63,30 @@ skrifa = "0.44"
  craft-update = { workspace = true }
  # Control-channel tokens.
  getrandom = "0.4"
@@ -99,10 +109,10 @@ index 77132de42..40a857528 100644
  [target.'cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))'.dependencies]
  # Discover configured font directories without linking libfontconfig or running a subprocess.
 diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
-index 3a1d678d8..d0c3ae690 100644
+index d74ed942f..b11362635 100644
 --- a/crates/ui-egui/src/app.rs
 +++ b/crates/ui-egui/src/app.rs
-@@ -288,7 +288,7 @@ impl PdfCraftApp {
+@@ -294,7 +294,7 @@ impl PdfCraftApp {
              last_copied_file: None,
              system_clipboard: true,
              html_clipboard_override: None,
@@ -112,10 +122,10 @@ index 3a1d678d8..d0c3ae690 100644
              clipboard_override: None,
              attach_override: None,
 diff --git a/crates/ui-egui/src/app/clipboard.rs b/crates/ui-egui/src/app/clipboard.rs
-index ce4b60bcd..66e21ebbd 100644
+index 7d9e5320a..f692114c9 100644
 --- a/crates/ui-egui/src/app/clipboard.rs
 +++ b/crates/ui-egui/src/app/clipboard.rs
-@@ -107,9 +107,9 @@ impl PdfCraftApp {
+@@ -110,9 +110,9 @@ impl PdfCraftApp {
          }
          if paste {
              let has_override_image = matches!(self.clipboard_override, Some(crate::create_ui::Clip::Image { .. }));
@@ -127,7 +137,7 @@ index ce4b60bcd..66e21ebbd 100644
              let system_has_text = false;
  
              if !has_override_image && system_has_text {
-@@ -346,9 +346,10 @@ impl PdfCraftApp {
+@@ -356,9 +356,10 @@ impl PdfCraftApp {
      }
  
      /// Whether Copy with formatting has a clipboard to write: the system clipboard is on, and
@@ -140,7 +150,7 @@ index ce4b60bcd..66e21ebbd 100644
      }
  
      /// Put `html` on the clipboard with `text` as its plain alternative, in one set (egui has no
-@@ -358,10 +359,15 @@ impl PdfCraftApp {
+@@ -368,10 +369,15 @@ impl PdfCraftApp {
          if let Some(set) = self.html_clipboard_override.as_mut() {
              return set(html, text);
          }
@@ -334,7 +344,7 @@ index 60e130420..8d6da0b99 100644
                  app.pin_folder(&dir.to_string_lossy());
              });
 diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
-index 3153575ba..4368c5ef9 100644
+index 3ab85e0c4..5c308c890 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
 @@ -49,6 +49,8 @@ pub mod marks {
@@ -365,7 +375,7 @@ index 3153575ba..4368c5ef9 100644
  pub(crate) mod os_clipboard;
  
  #[cfg(not(target_arch = "wasm32"))]
-@@ -731,7 +736,10 @@ pub struct PdfCraftApp {
+@@ -746,7 +751,10 @@ pub struct PdfCraftApp {
      pub html_clipboard_override: Option<HtmlClipboard>,
      /// The system clipboard Copy with formatting writes to, kept open so that X11 goes on
      /// serving the copy after the frame.
@@ -390,7 +400,7 @@ index 47e11bae7..78a97c148 100644
      fn add_filter_any_case(self, name: impl Into<String>, extensions: &[impl AsRef<str>]) -> Self {
          let globs: Vec<String> = extensions.iter().map(|e| any_case(e.as_ref(), CASE_SENSITIVE_GLOBS)).collect();
 diff --git a/crates/ui-egui/src/platform/pickers.rs b/crates/ui-egui/src/platform/pickers.rs
-index bd3aa568d..4dad054d7 100644
+index 17a1acb1b..bf06795dd 100644
 --- a/crates/ui-egui/src/platform/pickers.rs
 +++ b/crates/ui-egui/src/platform/pickers.rs
 @@ -45,13 +45,13 @@ pub enum PickFor {
@@ -450,7 +460,7 @@ index bd3aa568d..4dad054d7 100644
          app.process_picked();
          assert!(got.lock().unwrap().is_empty(), "the showing picker still owns the flag");
          app.pickers.deliver(None, vec![], Box::new(|_, _| {}));
-@@ -626,13 +626,13 @@ mod tests {
+@@ -646,13 +646,13 @@ mod tests {
          app.pick_override = Some(vec!["first.fdf".into()]);
          let got = Arc::new(Mutex::new(Vec::new()));
          let into = got.clone();
@@ -728,10 +738,10 @@ index 000000000..56e86adba
 +    }
 +}
 diff --git a/crates/ui-egui/src/tools/content_ui.rs b/crates/ui-egui/src/tools/content_ui.rs
-index 884b32ec9..16959fc6b 100644
+index 6dab2483e..eb4df656b 100644
 --- a/crates/ui-egui/src/tools/content_ui.rs
 +++ b/crates/ui-egui/src/tools/content_ui.rs
-@@ -955,7 +955,7 @@ impl crate::PdfCraftApp {
+@@ -956,7 +956,7 @@ impl crate::PdfCraftApp {
              Some(p) if p.ends_with(".png") || p.ends_with(".jpg") => read(self, p.into()),
              Some(_) => {}
              None => {
@@ -740,7 +750,7 @@ index 884b32ec9..16959fc6b 100644
                      .add_filter_any_case(tl!("Images"), &["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"])
                      .set_title(title);
                  let target = self.active_ids().map(|(_, id)| id);
-@@ -1015,7 +1015,10 @@ impl crate::PdfCraftApp {
+@@ -1016,7 +1016,10 @@ impl crate::PdfCraftApp {
          }
          let Some(pixels) = self.session.get(id).map(|d| d.page_image_rgba(page, index)) else { return false };
          let copied = pixels.and_then(|(w, h, rgba)| {
@@ -752,7 +762,7 @@ index 884b32ec9..16959fc6b 100644
              if self.system_clipboard {
                  let img = arboard::ImageData { width: w as usize, height: h as usize, bytes: std::borrow::Cow::Borrowed(&rgba) };
                  crate::os_clipboard::with(|c| c.set_image(img)).map_err(|e| e.to_string())?;
-@@ -1171,7 +1174,7 @@ impl crate::PdfCraftApp {
+@@ -1172,7 +1175,7 @@ impl crate::PdfCraftApp {
          if self.clipboard_override.is_some() {
              return false;
          }
@@ -761,7 +771,7 @@ index 884b32ec9..16959fc6b 100644
          {
              if self.system_clipboard {
                  return matches!(crate::os_clipboard::for_image_paste(), Some(crate::create_ui::Clip::Image { .. }));
-@@ -1211,16 +1214,16 @@ impl crate::PdfCraftApp {
+@@ -1212,16 +1215,16 @@ impl crate::PdfCraftApp {
      }
  
      fn paste_image_internal(&mut self, page: usize, rect: Option<[f64; 4]>, at: Option<[f64; 2]>) -> bool {
@@ -891,7 +901,7 @@ index 124260031..2cb780fe3 100644
          }
          #[cfg(target_arch = "wasm32")]
 diff --git a/crates/ui-egui/src/workflows/create_ui.rs b/crates/ui-egui/src/workflows/create_ui.rs
-index 5d3d6f4cc..ae547e723 100644
+index ab3412972..9f236c4ef 100644
 --- a/crates/ui-egui/src/workflows/create_ui.rs
 +++ b/crates/ui-egui/src/workflows/create_ui.rs
 @@ -55,11 +55,28 @@ pub enum Clip {
@@ -938,7 +948,7 @@ index 5d3d6f4cc..ae547e723 100644
  pub(crate) fn png_from_rgba(width: usize, height: usize, rgba: &[u8]) -> Result<Vec<u8>, String> {
      let (w, h) = (u32::try_from(width).map_err(|e| e.to_string())?, u32::try_from(height).map_err(|e| e.to_string())?);
      let expected = width.checked_mul(height).and_then(|p| p.checked_mul(4));
-@@ -178,7 +202,7 @@ impl PdfCraftApp {
+@@ -172,7 +196,7 @@ impl PdfCraftApp {
      pub(crate) fn create_from_images_dialog(&mut self) {
          #[cfg(not(target_arch = "wasm32"))]
          {
@@ -947,7 +957,7 @@ index 5d3d6f4cc..ae547e723 100644
                  .add_filter_any_case(tl!("Images"), &["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"])
                  .set_title(tl!("Choose images"));
              self.ask(crate::pickers::Ask::Files(dialog), None, |app, files| {
-@@ -278,7 +302,7 @@ impl PdfCraftApp {
+@@ -272,7 +296,7 @@ impl PdfCraftApp {
                  return self.run_optimize(id, Reduce, &settings, &[], Some(path));
              }
              let Some(doc) = self.session.get(id) else { return };
@@ -956,7 +966,7 @@ index 5d3d6f4cc..ae547e723 100644
              let dialog = crate::editing::in_document_folder(dialog, doc.path.as_deref());
              // With the target, a document closed, switched from or edited meanwhile isn't compressed.
              self.ask_one(crate::pickers::Ask::Save(dialog), Some(id), move |app, path| {
-@@ -369,7 +393,7 @@ impl PdfCraftApp {
+@@ -363,7 +387,7 @@ impl PdfCraftApp {
          bytes: Arc<Vec<u8>>,
          saved: impl FnOnce(&mut Self, String) + Send + 'static,
      ) {
@@ -979,7 +989,7 @@ index 5435531e8..b5947bc30 100644
                  }
              }
 diff --git a/crates/ui-egui/src/workflows/files.rs b/crates/ui-egui/src/workflows/files.rs
-index 82057ecc5..9362aef0b 100644
+index bd97e7d2f..327d4f82f 100644
 --- a/crates/ui-egui/src/workflows/files.rs
 +++ b/crates/ui-egui/src/workflows/files.rs
 @@ -91,8 +91,8 @@ pub(crate) fn installed_font_files(ctx: &egui::Context, reload: bool) -> Option<
@@ -1057,10 +1067,10 @@ index 82057ecc5..9362aef0b 100644
                          d.add_filter_any_case("XFDF", &["xfdf"]).add_filter_any_case("FDF", &["fdf"])
                      } else if xfa {
 diff --git a/crates/ui-egui/src/workflows/ocr_ui.rs b/crates/ui-egui/src/workflows/ocr_ui.rs
-index 91378d917..55e684bf8 100644
+index d5e6bcbb2..2af26a437 100644
 --- a/crates/ui-egui/src/workflows/ocr_ui.rs
 +++ b/crates/ui-egui/src/workflows/ocr_ui.rs
-@@ -613,7 +613,7 @@ impl PdfCraftApp {
+@@ -635,7 +635,7 @@ impl PdfCraftApp {
          match self.export_dir_override.clone().or_else(|| self.ocr_draft.output_folder.clone()) {
              Some(d) => self.ocr_files_into(files, settings, d.into()),
              None => {

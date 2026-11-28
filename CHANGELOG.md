@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-27 — Re-port to upstream v0.22.0
+
+| | |
+|---|---|
+| APK | `pdfcraft-0.22.0-arm64-v8a-20261127.apk` |
+| Built from | upstream pin `ac140f809d554981a5276d748e6193fcf4d4bdfa` (tag `v0.22.0`) + `patches/0001-pdfcraft-android-port.patch` + `apps/pdfcraft-android/` + the patched `vendor/winit/` |
+| Package | `ai.storyteller.pdfcraft` — versionName `0.22.0`, versionCode `16782848`, minSdk 26, targetSdk 35 |
+| ABI | `arm64-v8a` only |
+| Signature | local test key (`.pdfcraft-signing/pdfcraft-test.jks`) |
+| sha256 | `178bde4b83bd5c726e349d56c1d3aac93c08d78d45c6483b52ed17eccf068cf8` |
+
+### Changed
+- Re-port to upstream v0.22.0 (major bump from 0.21.1). Port patch regenerated: 31 files, ~1107 lines, byte-identical in scope to the previous round.
+- Carries the physical-mouse right-click fix in `vendor/winit`.
+
 ## 2026-11-18 — Physical mouse: right button is a real secondary click
 
 | | |
