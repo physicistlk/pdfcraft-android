@@ -8,7 +8,7 @@ and egui interface, packaged as a NativeActivity APK for sideloading on arm64 de
 | Upstream project | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) — Apache-2.0 OR MIT |
 | Pinned commit | `ac140f809` (upstream version `0.22.0`) — was `b503b2e62` (`0.21.1`), previously `2ad7717f8` (`0.20.0`) |
 | Android package | `ai.storyteller.pdfcraft` |
-| Current APK | `pdfcraft-0.22.0-arm64-v8a-20261127.apk` — 33.8 MB, arm64-v8a, signed (local build, 2026-11-27) |
+| Current APK | `pdfcraft-0.22.0-arm64-v8a-20261127.apk` — 34.0 MiB, arm64-v8a, signed (local build, 2026-11-27) |
 | APK sha256 | `178bde4b83bd5c726e349d56c1d3aac93c08d78d45c6483b52ed17eccf068cf8` |
 | Upstream files changed | 31 files (2 of them new: `rfd.rs`, `rfd_android.rs`) — see [`patches/`](patches/); the patched `vendor/winit/` is shipped as a directory, not in the patch |
 | New port crate | `apps/pdfcraft-android/` — 2050 lines of Rust plus resources |
