@@ -62,13 +62,14 @@
 //! and the interface fonts are embedded, so text works with no system font folder.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use pdfcraft_ui_egui::PdfCraftApp;
 
 mod clipboard;
 mod file_picker;
+mod files;
 mod intents;
 mod modifiers;
 mod prefs_watch;
@@ -84,53 +85,6 @@ static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 /// How often the preferences are looked at; a change is written at the next look. Short enough
 /// that nothing a user would miss is stale, long enough to cost nothing while the app is idle.
 const PREFS_EVERY: Duration = Duration::from_secs(2);
-
-/// The same file the desktop keeps in its eframe storage under the `pdfcraft` key.
-fn prefs_file() -> Option<PathBuf> {
-    DATA_DIR.get().map(|d| d.join("ui.json"))
-}
-
-/// Mirrors the desktop's `cc.storage.get_string("pdfcraft")` → `app.restore`.
-fn load_prefs(app: &mut PdfCraftApp) {
-    if let Some(p) = prefs_file()
-        && let Ok(json) = std::fs::read_to_string(&p)
-    {
-        app.restore(&json);
-    }
-}
-
-/// What goes to disk: exactly what the desktop hands eframe's storage
-/// (`storage.set_string("pdfcraft", app.persist())`), in a file this shell owns.
-fn prefs_bytes(app: &PdfCraftApp) -> Vec<u8> {
-    app.persist().into_bytes()
-}
-
-/// Hand `pdfcraft_ui_egui::rfd` the picker this crate draws.
-///
-/// The shim calls this for every `pick_file`/`pick_files`/`pick_folder`/`save_file`, on the UI
-/// thread, and waits for the answer on the receiver it returns — from a worker thread, exactly as
-/// `pickers.rs` waited on `rfd`'s own future. An empty answer is a cancellation.
-#[cfg(target_os = "android")]
-fn install_picker() {
-    use pdfcraft_ui_egui::rfd::{Kind, Request};
-
-    pdfcraft_ui_egui::rfd::install_picker(Box::new(|request: Request| {
-        let (kind, title) = match request.kind {
-            Kind::File => (file_picker::Kind::Open, "Open \u{2014} Android"),
-            Kind::Files => (file_picker::Kind::OpenMany, "Open \u{2014} Android"),
-            Kind::Folder => (file_picker::Kind::Folder, "Choose Folder \u{2014} Android"),
-            Kind::Save => (file_picker::Kind::Save, "Save As \u{2014} Android"),
-        };
-        // The filters are flattened by the shim; an empty list lists every file, which is what a
-        // dialog that named no filter asks for.
-        let extensions = (!request.extensions.is_empty()).then_some(request.extensions);
-        file_picker::request(kind, title, extensions, request.suggested_name)
-    }));
-}
-
-/// Nothing to install where `rfd` is the real thing; the desktop build never comes through here.
-#[cfg(not(target_os = "android"))]
-fn install_picker() {}
 
 /// A minimal file logger, so a sideloaded APK leaves a readable trace.
 ///
@@ -188,9 +142,9 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
     // platform (see `clipboard`).
     clipboard::install(&app);
     intents::install(&app);
-    // *Create ▸ Clipboard* reads it through this crate's own hook: `arboard` has no Android
-    // backend, and the JNI call lives in this shell (see `clipboard`).
-    pdfcraft_ui_egui::install_clipboard_text(clipboard::text);
+    // Copy, paste and *Create ▸ Clipboard* go through the host's clipboard, which asks this
+    // bridge: `arboard` has no Android backend, and the JNI calls live in this shell.
+    pdfcraft_ui_egui::install_clipboard(clipboard::text, clipboard::set_text);
     init_logging(&data_dir);
     log::info!("PdfCraft {} starting on Android; data dir {}", env!("CARGO_PKG_VERSION"), data_dir.display());
     // The app's external files directory: always readable and writable with no permission, so the
@@ -199,8 +153,6 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         let _ = std::fs::create_dir_all(&ext);
         let _ = file_picker::EXT_DIR.set(ext);
     }
-    // Before the first frame: every dialog the UI asks for goes through this.
-    install_picker();
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title("PdfCraft").with_app_id("ai.storyteller.pdfcraft"),
@@ -214,20 +166,25 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         "PdfCraft",
         options,
         Box::new(|cc| {
-            let mut app = PdfCraftApp::new();
+            // The file service is ours (the picker this crate draws), the clipboard is the
+            // platform's, and AutoRecover lives in the app's own data folder: unsaved documents
+            // are written there and offered back after the app is killed, which is the normal way
+            // an Android app goes away.
+            let recovery = DATA_DIR.get().map(|d| d.join("Recovery"));
+            if let Some(dir) = &recovery {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let mut app = PdfCraftApp::with_platform(&cc.egui_ctx, Arc::new(files::AndroidFiles::new()), recovery);
             // First start: the region's unit, as the desktop does on a settings folder it has not
             // seen before.
             app.units = pdfcraft_ui_egui::units::Unit::system();
-            load_prefs(&mut app);
-            // PdfCraft's own AutoRecover: unsaved documents are written here and offered back
-            // after the app is killed, which is the normal way an Android app goes away.
-            if let Some(dir) = DATA_DIR.get().map(|d| d.join("Recovery")) {
-                let _ = std::fs::create_dir_all(&dir);
-                app.enable_recovery(pdfcraft_ui_egui::RecoveryStore::new(dir));
+            // The preferences: the desktop's own settings store, in the app's data folder (the
+            // platform rules find no config folder on Android).
+            if let Some(dir) = DATA_DIR.get() {
+                let settings: pdfcraft_ui_egui::settings::Store = pdfcraft_ui_egui::settings::open_in(dir);
+                app.apply_settings(settings.get());
+                app.attach_settings(settings);
             }
-            // The macOS switch that leaves room for the traffic lights inside the app's own title
-            // bar; on Android nothing draws them, so it stays off (as on Windows and Linux).
-            app.integrated_titlebar = false;
             if let Some(rs) = &cc.wgpu_render_state {
                 let info = rs.adapter.get_info();
                 log::info!("wgpu adapter: {info:?}; max_texture_dimension_2d {:?}", rs.device.limits().max_texture_dimension_2d);
@@ -238,8 +195,8 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
                 inner: app,
                 modifiers: modifiers::Tracked::default(),
                 touch: touch_scroll::TouchScroll::default(),
-                prefs: prefs_watch::Writer::new(prefs_file(), PREFS_EVERY),
-    pending_launch: intents::launch(),
+                prefs_at: Instant::now(),
+                pending_launch: intents::launch(),
             }))
         }),
     );
@@ -258,10 +215,10 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
 /// (`eframe::App::ui(&mut self.inner, ..)`) rather than to an inherent method of the same name.
 struct Shell {
     inner: PdfCraftApp,
-    /// The preferences, written as the app runs rather than only on the way out: Android never
-    /// gives that ending, so a swipe from Recents would otherwise take every preference with it
-    /// (see [`prefs_watch`]).
-    prefs: prefs_watch::Writer,
+    /// When the preferences were last written. They are written as the app runs rather than only
+    /// on the way out: Android never gives that ending, so a swipe from Recents would otherwise
+    /// take every preference with it.
+    prefs_at: Instant,
     pending_launch: Option<intents::LaunchIntent>,
     /// Modifier keys, tracked here because the platform never reports them: winit's Android
     /// backend sends no `ModifiersChanged` at all, which is why Shift+click and every Ctrl
@@ -283,9 +240,9 @@ impl eframe::App for Shell {
             }
         }
         eframe::App::logic(&mut self.inner, ctx, frame);
-        if self.prefs.due() {
-            let bytes = prefs_bytes(&self.inner);
-            self.prefs.store(&bytes);
+        if self.prefs_at.elapsed() >= PREFS_EVERY {
+            self.inner.flush_settings();
+            self.prefs_at = Instant::now();
         }
     }
 
@@ -306,8 +263,7 @@ impl eframe::App for Shell {
         self.touch.apply(raw, modifiers);
         let lost_focus = raw.viewports.values().any(|v| v.focused == Some(false));
         if lost_focus {
-            let bytes = prefs_bytes(&self.inner);
-            self.prefs.store_now(&bytes);
+            self.inner.flush_settings();
         }
         // Then the clipboard keys: egui-winit could not turn them into Copy/Cut/Paste
         // because the backend never reports Modifiers, so they are still ordinary key
@@ -330,7 +286,6 @@ impl eframe::App for Shell {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        let bytes = prefs_bytes(&self.inner);
-        self.prefs.store_now(&bytes);
+        self.inner.flush_settings();
     }
 }

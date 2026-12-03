@@ -6,11 +6,11 @@ and egui interface, packaged as a NativeActivity APK for sideloading on arm64 de
 | | |
 |---|---|
 | Upstream project | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) — Apache-2.0 OR MIT |
-| Pinned commit | `ac140f809` (upstream version `0.22.0`) — was `b503b2e62` (`0.21.1`), previously `2ad7717f8` (`0.20.0`) |
+| Pinned commit | `1955e5635f37` (upstream version `0.23.2`) — was `ac140f809` (`0.22.0`) |
 | Android package | `ai.storyteller.pdfcraft` |
-| Current APK | `pdfcraft-0.22.0-arm64-v8a-20261127.apk` — 34.0 MiB, arm64-v8a, signed (local build, 2026-11-27) |
-| APK sha256 | `178bde4b83bd5c726e349d56c1d3aac93c08d78d45c6483b52ed17eccf068cf8` |
-| Upstream files changed | 31 files (2 of them new: `rfd.rs`, `rfd_android.rs`) — see [`patches/`](patches/); the patched `vendor/winit/` is shipped as a directory, not in the patch |
+| Current APK | `pdfcraft-0.23.2-arm64-v8a-20261202.apk` — 85.5 MiB, arm64-v8a, signed (local build, 2026-12-02) |
+| APK sha256 | `77d3b0327dbc076c8cb43485b4976e30e5a61acf1e46738ebe314d8ff2fa8c30` |
+| Upstream files changed | 11 files (1 of them new: `android_clipboard.rs`) — see [`patches/`](patches/); the patched `vendor/winit/` and `vendor/rfd/` are shipped as directories, not in the patch |
 | New port crate | `apps/pdfcraft-android/` — 2050 lines of Rust plus resources |
 
 ## What this repository is
@@ -59,7 +59,7 @@ on the `.so` inside the APK.
 ## Install
 
 ```bash
-adb install -r pdfcraft-0.22.0-arm64-v8a-20261127.apk
+adb install -r pdfcraft-0.23.2-arm64-v8a-20261202.apk
 ```
 or copy the APK to the device and open it (installing from unknown sources must be allowed).
 

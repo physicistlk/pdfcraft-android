@@ -1,15 +1,16 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index c76cd08b0..0b4e7f28d 100644
+index 652cc3539..c0404c154 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -4959,6 +4959,18 @@ dependencies = [
+@@ -6195,6 +6195,19 @@ dependencies = [
   "thiserror 2.0.21",
  ]
  
 +[[package]]
 +name = "pdfcraft-android"
-+version = "0.22.0"
++version = "0.23.2"
 +dependencies = [
++ "craft",
 + "eframe",
 + "egui",
 + "jni",
@@ -20,38 +21,55 @@ index c76cd08b0..0b4e7f28d 100644
 +
  [[package]]
  name = "pdfcraft-annot"
- version = "0.22.0"
-@@ -5469,6 +5481,7 @@ dependencies = [
+ version = "0.23.2"
+@@ -6709,6 +6722,7 @@ dependencies = [
   "pdfcraft-render",
   "pdfcraft-xfa",
   "plist",
 + "png 0.18.1",
-  "pollster 1.0.1",
   "proptest",
   "rfd",
-@@ -8947,7 +8960,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+  "rustix 1.1.6",
+@@ -7678,8 +7692,6 @@ dependencies = [
+ [[package]]
+ name = "rfd"
+ version = "0.17.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "20dafead71c16a34e1ff357ddefc8afc11e7d51d6d2b9fbd07eaa48e3e540220"
+ dependencies = [
+  "block2 0.6.2",
+  "dispatch2",
+@@ -10419,7 +10431,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
  [[package]]
  name = "winit"
  version = "0.30.13"
--source = "git+https://github.com/storytold/winit.git?rev=a517b3846ee8457d84ee4975110bfda6797c44dc#a517b3846ee8457d84ee4975110bfda6797c44dc"
+-source = "git+https://github.com/storytold/winit.git?rev=0dfcec0eb62fda5904137a63a6dd0c3d83295f45#0dfcec0eb62fda5904137a63a6dd0c3d83295f45"
  dependencies = [
   "ahash",
   "android-activity",
 diff --git a/Cargo.toml b/Cargo.toml
-index f587a202d..4cbb2ac9a 100644
+index 68bdfce0a..382f82244 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -194,4 +194,4 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
- eframe = { git = "https://github.com/storytold/egui.git", rev = "725a39fca940f77149ffbb9c58eef405a16997bc" }
- egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "725a39fca940f77149ffbb9c58eef405a16997bc" }
- egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "725a39fca940f77149ffbb9c58eef405a16997bc" }
--winit = { git = "https://github.com/storytold/winit.git", rev = "a517b3846ee8457d84ee4975110bfda6797c44dc" }
+@@ -204,9 +204,12 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
+ eframe = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
+ egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
+ egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
+-winit = { git = "https://github.com/storytold/winit.git", rev = "0dfcec0eb62fda5904137a63a6dd0c3d83295f45" }
 +winit = { path = "vendor/winit" }
+ lopdf = { path = "vendor/lopdf" }
+ vello_common = { path = "vendor/vello_common" }
+ vello_cpu = { path = "vendor/vello_cpu" }
++# rfd has no Android backend; vendor/rfd adds a no-op one so `craft-dialogs` (save flow) builds
++# there. The Android shell answers picks itself through `craft::host::Files`.
++rfd = { path = "vendor/rfd" }
+ 
+ # END port-kit framework patch
 diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
-index d77cd6218..185798096 100644
+index eb9102eb2..67209cf20 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
-@@ -31,7 +31,10 @@ pdfcraft-platform = { workspace = true }
+@@ -33,7 +33,10 @@ pdfcraft-platform = { workspace = true }
  egui = { workspace = true, features = ["bytemuck", "default_fonts", "monochrome_emoji_fonts"] }
  egui_extras = { workspace = true }
  # `glow` is always on: `eframe::App::on_exit` takes a GL context when that feature is enabled.
@@ -63,7 +81,7 @@ index d77cd6218..185798096 100644
  serde = { workspace = true }
  serde_json = { workspace = true }
  log = { workspace = true }
-@@ -44,8 +47,10 @@ web-time = { workspace = true }
+@@ -46,8 +49,10 @@ web-time = { workspace = true }
  # Hands rendered rasters to egui as its pixels, without copying; already in the tree through egui and wgpu.
  bytemuck = { version = "1", features = ["extern_crate_alloc"] }
  
@@ -75,13 +93,14 @@ index d77cd6218..185798096 100644
  base64 = "0.23"
  # Unicode bidi paragraph segmentation for right-to-left comment wrapping; egui 0.37's epaint owns
  # display reordering. Already in the tree through egui’s epaint.
-@@ -58,10 +63,30 @@ skrifa = "0.44"
- craft-update = { workspace = true }
+@@ -60,12 +65,34 @@ skrifa = "0.44"
+ # Help ▸ Check for updates: the facade's update crate builds only natively. The file service and the save flow
+ # (`dialogs`) sit on rfd's blocking panels and threads, so they are native too; the web saves through the
+ # platform's BrowserFiles (`editing/save.rs`).
+-craft = { workspace = true, features = ["update", "platform-clipboard-system", "dialogs"] }
++craft = { workspace = true, features = ["update", "dialogs"] }
  # Control-channel tokens.
  getrandom = "0.4"
-+# Waits for native file pickers off the UI thread (already in the tree through wgpu). The Android
-+# picker blocks a worker on a channel, so it is still needed there.
-+pollster = "1.0"
 +
 +# The desktop file dialogs and the OS clipboard have no Android backend: `rfd`'s backend.rs
 +# compiles no module for a target that is neither Linux/BSD, macOS, Windows nor wasm32, and
@@ -90,12 +109,14 @@ index d77cd6218..185798096 100644
 +# build already uses. Declared together, and mutually exclusive with the wasm32 table below, so
 +# no dependency is named twice for any one target.
 +[target.'cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))'.dependencies]
++# The OS clipboard (`SystemClipboard`, over arboard) and the native file panels (`craft-dialogs`,
++# over rfd): neither crate builds for Android, where the shell's own `Files` service and the
++# `AndroidClipboard` backend answer instead (`src/android_clipboard.rs`).
++craft = { workspace = true, features = ["platform-clipboard-system"] }
 +rfd = { workspace = true }
  # Create ▸ Clipboard (images; already in the tree through egui-winit).
  arboard = { version = "3.6", default-features = false, features = ["image-data"] }
--# Waits for native file pickers off the UI thread (already in the tree through wgpu).
--pollster = "1.0"
-+
+ 
 +# eframe is declared twice on purpose: `accesskit` and `android-native-activity` are mutually
 +# exclusive in eframe (`compile_error!("`accesskit` feature is only available with
 +# `android-game-activity`")`), and the Android shell has to enable the NativeActivity backend.
@@ -105,106 +126,237 @@ index d77cd6218..185798096 100644
 +[target.'cfg(not(target_os = "android"))'.dependencies]
 +eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "persistence", "links", "clipboard"] }
 +
- 
- [target.'cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))'.dependencies]
- # Discover configured font directories without linking libfontconfig or running a subprocess.
+ [target.'cfg(target_os = "macos")'.dependencies]
+ # Safe AppKit calls for drag coordinates and repairing an existing per-file PDFCraft binding.
+ # The Objective-C wrappers and block support are already in the tree through arboard and rfd.
+diff --git a/crates/ui-egui/src/android_clipboard.rs b/crates/ui-egui/src/android_clipboard.rs
+new file mode 100644
+index 000000000..02f593b50
+--- /dev/null
++++ b/crates/ui-egui/src/android_clipboard.rs
+@@ -0,0 +1,91 @@
++//! Android's system clipboard, as a `craft::platform::clipboard` backend.
++//!
++//! `arboard` has no Android backend, so `craft-platform`'s `SystemClipboard` is not built there
++//! (the crate's `clipboard-system` feature stays off for this target). The app's copies and
++//! pastes still go through [`craft::platform::clipboard::Clipboard`], which asks this backend
++//! instead: the JNI calls to `ClipboardManager` live in the shell (`apps/pdfcraft-android`), which
++//! installs a reader and a writer here before the first frame.
++//!
++//! Only plain text crosses the system boundary. Android's `ClipData` can also carry HTML and
++//! pictures, but the shell's bridge (shared by every Craft app) speaks text, which every text
++//! field and every app's Paste can take. A write that offers nothing else is refused with
++//! [`ClipboardError::NoFormat`] rather than silently dropping the copy; the app's own in-memory
++//! copies (`last_copied_image`, `last_copied_file`) still record it.
++
++use std::sync::Mutex;
++
++use craft::platform::clipboard::{ClipboardBackend, ClipboardError, ClipboardImage, Flavor, TEXT};
++
++/// Reads the system clipboard as text (`None` when it holds none, or this app may not read it).
++static READ: Mutex<Option<fn() -> Option<String>>> = Mutex::new(None);
++/// Replaces the system clipboard with text.
++static WRITE: Mutex<Option<fn(&str)>> = Mutex::new(None);
++
++/// Install the shell's clipboard bridge (called once, before the window opens).
++pub fn install_clipboard(read: fn() -> Option<String>, write: fn(&str)) {
++    if let Ok(mut slot) = READ.lock() {
++        *slot = Some(read);
++    }
++    if let Ok(mut slot) = WRITE.lock() {
++        *slot = Some(write);
++    }
++}
++
++fn reader() -> Result<fn() -> Option<String>, ClipboardError> {
++    READ.lock().ok().and_then(|slot| *slot).ok_or(ClipboardError::Unavailable)
++}
++
++fn writer() -> Result<fn(&str), ClipboardError> {
++    WRITE.lock().ok().and_then(|slot| *slot).ok_or(ClipboardError::Unavailable)
++}
++
++/// The Android system clipboard: plain text over the shell's JNI bridge.
++pub(crate) struct AndroidClipboard;
++
++impl AndroidClipboard {
++    pub(crate) fn new() -> Self {
++        Self
++    }
++}
++
++impl ClipboardBackend for AndroidClipboard {
++    fn write(&mut self, flavors: &[Flavor]) -> Result<usize, ClipboardError> {
++        // Best first: put the first text flavor on the clipboard and say which one that was.
++        for (at, flavor) in flavors.iter().enumerate() {
++            if flavor.mime != TEXT {
++                continue;
++            }
++            let text = std::str::from_utf8(&flavor.data).map_err(|_| ClipboardError::NoFormat)?;
++            writer()?(text);
++            return Ok(at);
++        }
++        Err(ClipboardError::NoFormat)
++    }
++
++    fn read(&mut self, mimes: &[&str], limit: u64) -> Result<Option<Flavor>, ClipboardError> {
++        if !mimes.iter().any(|mime| *mime == TEXT) {
++            return Ok(None);
++        }
++        let Some(text) = reader()?() else { return Ok(None) };
++        if text.len() as u64 > limit {
++            return Err(ClipboardError::TooLarge { limit });
++        }
++        Ok(Some(Flavor::text(&text)))
++    }
++
++    fn read_image(&mut self, _limit: u64) -> Result<Option<ClipboardImage>, ClipboardError> {
++        Ok(None)
++    }
++
++    fn read_files(&mut self, _limit: usize) -> Result<Option<Vec<std::path::PathBuf>>, ClipboardError> {
++        Ok(None)
++    }
++
++    fn has(&mut self, mimes: &[&str]) -> bool {
++        mimes.iter().any(|mime| *mime == TEXT) && reader().ok().and_then(|read| read()).is_some_and(|text| !text.is_empty())
++    }
++
++    fn formats(&mut self) -> Vec<String> {
++        vec![TEXT.to_string()]
++    }
++}
 diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
-index d74ed942f..b11362635 100644
+index d5ff9dfec..47ce0d980 100644
 --- a/crates/ui-egui/src/app.rs
 +++ b/crates/ui-egui/src/app.rs
-@@ -294,7 +294,7 @@ impl PdfCraftApp {
-             last_copied_file: None,
-             system_clipboard: true,
-             html_clipboard_override: None,
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-             os_clipboard: None,
-             clipboard_override: None,
-             attach_override: None,
-diff --git a/crates/ui-egui/src/app/clipboard.rs b/crates/ui-egui/src/app/clipboard.rs
-index 7d9e5320a..f692114c9 100644
---- a/crates/ui-egui/src/app/clipboard.rs
-+++ b/crates/ui-egui/src/app/clipboard.rs
-@@ -110,9 +110,9 @@ impl PdfCraftApp {
-         }
-         if paste {
-             let has_override_image = matches!(self.clipboard_override, Some(crate::create_ui::Clip::Image { .. }));
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-             let system_has_text = if !has_override_image && self.system_clipboard { crate::os_clipboard::has_text() } else { false };
--            #[cfg(target_arch = "wasm32")]
-+            #[cfg(any(target_arch = "wasm32", target_os = "android"))]
-             let system_has_text = false;
- 
-             if !has_override_image && system_has_text {
-@@ -356,9 +356,10 @@ impl PdfCraftApp {
+@@ -106,7 +106,8 @@ impl AppServices {
      }
  
-     /// Whether Copy with formatting has a clipboard to write: the system clipboard is on, and
--    /// this isn't the web build (or a test stands in for the clipboard).
-+    /// this isn't the web or Android build (or a test stands in for the clipboard).
-+    /// Android has no `arboard` backend, so a rich copy there is the plain text copy.
-     fn takes_html(&self) -> bool {
--        self.system_clipboard && (self.html_clipboard_override.is_some() || cfg!(not(target_arch = "wasm32")))
-+        self.system_clipboard && (self.html_clipboard_override.is_some() || cfg!(all(not(target_arch = "wasm32"), not(target_os = "android"))))
+     /// The desktop's or the browser's own services, waking `ctx`, reading the files to open from
+-    /// `intake`.
++    /// `intake`. Android's shell supplies its own ([`Self::with_platform`]).
++    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+     pub fn system(ctx: &egui::Context, intake: FileIntake) -> Self {
+         let wake = wake_of(ctx);
+         #[cfg(not(target_arch = "wasm32"))]
+@@ -168,14 +169,16 @@ impl PdfCraftApp {
      }
  
-     /// Put `html` on the clipboard with `text` as its plain alternative, in one set (egui has no
-@@ -368,10 +369,15 @@ impl PdfCraftApp {
-         if let Some(set) = self.html_clipboard_override.as_mut() {
-             return set(html, text);
-         }
+     /// The app over the desktop's own services, waking `ctx`.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+     pub fn new(ctx: &egui::Context) -> Self {
+         let (intake, _) = FileIntake::new(wake_of(ctx));
+         Self::with_intake(ctx, intake)
+     }
+ 
+     /// [`Self::new`] reading the files to open from `intake` (another launch's, the Apple events').
+-    #[cfg(not(target_arch = "wasm32"))]
++    /// Not built for Android, whose shell supplies its own file service ([`Self::with_platform`]):
++    /// the native panels sit on `rfd`, which has no Android backend.
++    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+     pub fn with_intake(ctx: &egui::Context, intake: FileIntake) -> Self {
+         let services = AppServices::system(ctx, intake);
+         let (files, panels) = craft::dialogs::service::FileService::new(services.wake.clone());
+@@ -185,6 +188,27 @@ impl PdfCraftApp {
+         app
+     }
+ 
++    /// The app on a host whose file service the platform supplies, waking `ctx`.
++    ///
++    /// Android's shell draws its own pickers ([`craft::host::Files`]), so there are no native
++    /// panels: `rfd` has no Android backend, and `craft-dialogs` builds only where it does. The
++    /// clipboard is the platform's, over the same JNI bridge the shell uses for its own copies
++    /// ([`crate::android_clipboard`]).
++    #[cfg(target_os = "android")]
++    pub fn with_platform(ctx: &egui::Context, files: Arc<dyn craft::host::Files>, recovery_dir: Option<std::path::PathBuf>) -> Self {
++        let wake = wake_of(ctx);
++        let services = AppServices::new(
++            wake.clone(),
++            Clipboard::new(crate::android_clipboard::AndroidClipboard::new()),
++            recovery_dir,
++            None,
++            FileIntake::new(wake.clone()).0,
++            craft::platform::watch::FileWatch::new(wake),
++        );
++        let host = Host::builder(APP_INFO).files(files).i18n(i18n::host_catalogs()).build();
++        Self::with_host(Arc::new(host), services)
++    }
++
+     /// The app unit tests start from: the default host (threads run its jobs, pickers answer Cancelled), no
+     /// wake-ups, no autosave folder, the GitHub update source, a fresh intake and an inline watch.
+     #[cfg(test)]
+@@ -275,7 +299,7 @@ impl PdfCraftApp {
+             ui_font_language: None,
+             wake,
+             intake,
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+             file_panels: None,
+             settings: None,
+             dialogs: craft::ui::dialog::DialogHost::new(),
+@@ -766,7 +790,7 @@ impl eframe::App for PdfCraftApp {
+         let _ = frame;
+         self.begin_ui();
+         // The native file panels the host's file service asked for, over this window.
 -        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-         {
-             crate::os_clipboard::with_kept(&mut self.os_clipboard, |c| c.set().html(html, Some(text))).is_ok()
+         if let Some(panels) = self.file_panels.as_mut() {
+             panels.pump_with(&mut self.dialogs, Some(&*frame));
          }
-+        #[cfg(target_os = "android")]
-+        {
-+            let _ = (html, text);
-+            false
-+        }
-         #[cfg(target_arch = "wasm32")]
-         {
-             false
-diff --git a/crates/ui-egui/src/app/files.rs b/crates/ui-egui/src/app/files.rs
-index 81c65a2b0..adcc1a970 100644
---- a/crates/ui-egui/src/app/files.rs
-+++ b/crates/ui-egui/src/app/files.rs
-@@ -481,7 +481,7 @@ impl PdfCraftApp {
+diff --git a/crates/ui-egui/src/app/prefs.rs b/crates/ui-egui/src/app/prefs.rs
+index 5d20f2945..50a8b48cb 100644
+--- a/crates/ui-egui/src/app/prefs.rs
++++ b/crates/ui-egui/src/app/prefs.rs
+@@ -109,6 +109,14 @@ impl PdfCraftApp {
          }
-         #[cfg(not(target_arch = "wasm32"))]
-         {
--            let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Attach a file").to_string());
-+            let dialog = crate::rfd::AsyncFileDialog::new().set_title(tl!("Attach a file").to_string());
-             let target = self.active_ids().map(|(_, id)| id);
-             self.ask_one(pickers::Ask::File(dialog), target, |app, path| app.attach_file(&path));
-         }
-@@ -543,7 +543,7 @@ impl PdfCraftApp {
-             (Ok(bytes), _) => {
-                 #[cfg(not(target_arch = "wasm32"))]
-                 self.ask_one(
--                    pickers::Ask::Save(rfd::AsyncFileDialog::new().set_file_name(crate::files::attachment_file_name(&att.name))),
-+                    pickers::Ask::Save(crate::rfd::AsyncFileDialog::new().set_file_name(crate::files::attachment_file_name(&att.name))),
-                     None,
-                     move |app, path| match crate::editing::write_atomically(&path.to_string_lossy(), &bytes) {
-                         Ok(()) => {
-@@ -1032,8 +1032,8 @@ impl PdfCraftApp {
      }
  
-     /// The File ▸ Open picker ([`Self::open_filters`]), each type matched in any letter case.
--    pub(super) fn open_picker() -> rfd::AsyncFileDialog {
--        Self::open_filters().into_iter().fold(rfd::AsyncFileDialog::new(), |dialog, (name, extensions)| dialog.add_filter_any_case(name, &extensions))
-+    pub(super) fn open_picker() -> crate::rfd::AsyncFileDialog {
-+        Self::open_filters().into_iter().fold(crate::rfd::AsyncFileDialog::new(), |dialog, (name, extensions)| dialog.add_filter_any_case(name, &extensions))
-     }
++    /// Write the preferences now.
++    ///
++    /// Android's shell calls this on a timer and when the window loses focus: a swipe from Recents
++    /// runs no exit hook, so waiting for one would lose every preference.
++    pub fn flush_settings(&mut self) {
++        self.save_settings();
++    }
++
+     /// The app-wide reading-colours preference: sets it and applies it to every open document,
+     /// not just the active one (Preferences ▸ Reading colours, Acrobat's Replace Document
+     /// Colors). A document the change actually touches re-renders.
+diff --git a/crates/ui-egui/src/app/settings.rs b/crates/ui-egui/src/app/settings.rs
+index e35c075a1..93f624672 100644
+--- a/crates/ui-egui/src/app/settings.rs
++++ b/crates/ui-egui/src/app/settings.rs
+@@ -345,6 +345,14 @@ pub fn open() -> Store {
+     Store::open_with(options).0
+ }
  
-     pub fn open_dialog(&mut self) {
++/// Opens the settings store in `dir`, for a shell whose platform has no config folder the rules
++/// can find (Android keeps everything in the app's own data folder).
++#[cfg(not(target_arch = "wasm32"))]
++pub fn open_in(dir: impl Into<PathBuf>) -> Store {
++    let location = craft::settings::Location::Dir(dir.into());
++    Store::open_with(craft::settings::OpenOptions::new(location)).0
++}
++
+ /// The OCR Verify screen's user dictionary folder: the portable data folder's, else the
+ /// platform's per-user one; `None` where files are not kept (the web).
+ pub fn dictionary_dir() -> Option<PathBuf> {
 diff --git a/crates/ui-egui/src/canvas/image_pick.rs b/crates/ui-egui/src/canvas/image_pick.rs
-index d36bfdd88..b5ba5e2d7 100644
+index 555a116df..e715d162a 100644
 --- a/crates/ui-egui/src/canvas/image_pick.rs
 +++ b/crates/ui-egui/src/canvas/image_pick.rs
-@@ -343,7 +343,7 @@ pub(crate) fn safe_name(s: &str) -> String {
+@@ -9,7 +9,7 @@ use craft::behavior::kurbo::BezPath;
+ use craft::host::queue::{JobQueue, Priority, QueueOptions};
+ use craft::host::{Jobs, Wake};
+ use craft::pages::ui::PageBody;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ use craft::platform::clipboard::Flavor;
+ use craft::ui::canvas_controls::SelectionOutline;
+ use craft::ui::contract::Show as _;
+@@ -339,7 +339,7 @@ pub(crate) fn safe_name(s: &str) -> String {
  /// `%LOCALAPPDATA%\PdfCraft\Clipboard` (Windows), or `$XDG_CACHE_HOME/pdfcraft/clipboard` /
  /// `~/.cache/pdfcraft/clipboard` (others). Never the shared temporary folder, where another user
  /// could plant a link or a folder of their own.
@@ -212,8 +364,8 @@ index d36bfdd88..b5ba5e2d7 100644
 +#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
  fn clipboard_dir() -> Option<std::path::PathBuf> {
      use std::path::PathBuf;
-     if let Some(dir) = crate::portable::data_dir() {
-@@ -361,7 +361,7 @@ fn clipboard_dir() -> Option<std::path::PathBuf> {
+     if let Some(dir) = crate::settings::portable_dir() {
+@@ -357,7 +357,7 @@ fn clipboard_dir() -> Option<std::path::PathBuf> {
  
  /// Whether `name` is a file Copy Image in Original Format writes: `<stem> p<page> img<index>.<ext>`
  /// with a JPEG or PNG extension. Only such files are ever removed from the clipboard folder.
@@ -222,7 +374,7 @@ index d36bfdd88..b5ba5e2d7 100644
  fn is_copied_image_name(name: &str) -> bool {
      let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
      let Some((rest, ext)) = name.rsplit_once('.') else { return false };
-@@ -376,7 +376,7 @@ fn is_copied_image_name(name: &str) -> bool {
+@@ -372,7 +372,7 @@ fn is_copied_image_name(name: &str) -> bool {
  /// Makes `dir` (a real folder, not a link, owned by us and private to us on Unix), removes the
  /// earlier copies PdfCraft wrote there, and writes `bytes` as a new file `name`. Links are never
  /// followed and nothing else in the folder is touched.
@@ -231,877 +383,105 @@ index d36bfdd88..b5ba5e2d7 100644
  fn write_clipboard_file(dir: &std::path::Path, name: &str, bytes: &[u8]) -> Result<std::path::PathBuf, String> {
      use std::io::Write;
      if !is_copied_image_name(name) || name.contains(['/', '\\']) {
-@@ -472,7 +472,7 @@ impl PdfCraftApp {
+@@ -456,7 +456,7 @@ impl PdfCraftApp {
  
      /// Writes `bytes` to PdfCraft's private clipboard folder ([`clipboard_dir`]), replacing the
      /// previous copy, and puts that file on the system clipboard.
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-     fn put_file_on_clipboard(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
-         if !self.system_clipboard {
-             return Ok(());
-@@ -482,6 +482,16 @@ impl PdfCraftApp {
-         crate::os_clipboard::with(|c| c.set().file_list(&[path])).map_err(|e| e.to_string())
+     fn put_file_on_clipboard(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+         let dir = clipboard_dir().ok_or("there is no folder for the copied file")?;
+         let path = write_clipboard_file(&dir, name, bytes)?;
+@@ -464,6 +464,13 @@ impl PdfCraftApp {
+         self.clipboard.write(&[Flavor::files(&[path])]).map(|_| ()).map_err(|e| e.to_string())
      }
  
 +    /// Android has no system clipboard to put a file on (`arboard` has no backend there), so the
 +    /// copy is refused rather than silently dropped; the image itself is still on the page.
 +    #[cfg(target_os = "android")]
-+    fn put_file_on_clipboard(&self, _name: &str, _bytes: &[u8]) -> Result<(), String> {
-+        if self.system_clipboard {
-+            return Err("Android has no system clipboard for files yet; use Save Image As".to_string());
-+        }
-+        Ok(())
++    fn put_file_on_clipboard(&mut self, _name: &str, _bytes: &[u8]) -> Result<(), String> {
++        Err("Android has no system clipboard for files yet; use Save Image As".to_string())
 +    }
 +
      #[cfg(target_arch = "wasm32")]
-     fn put_file_on_clipboard(&self, _name: &str, _bytes: &[u8]) -> Result<(), String> {
-         if self.system_clipboard {
-diff --git a/crates/ui-egui/src/canvas/zoom_snap.rs b/crates/ui-egui/src/canvas/zoom_snap.rs
-index 641224169..5ba3d7bb1 100644
---- a/crates/ui-egui/src/canvas/zoom_snap.rs
-+++ b/crates/ui-egui/src/canvas/zoom_snap.rs
-@@ -202,7 +202,7 @@ impl PdfCraftApp {
-                 Some(p) => write(self, p.into()),
-                 None => {
-                     let dialog =
--                        rfd::AsyncFileDialog::new().set_title(tl!("Save as image").to_string()).add_filter("PNG", &["png"]).set_file_name(name);
-+                        crate::rfd::AsyncFileDialog::new().set_title(tl!("Save as image").to_string()).add_filter("PNG", &["png"]).set_file_name(name);
-                     self.ask_one(crate::pickers::Ask::Save(dialog), None, write);
-                 }
-             }
-@@ -217,7 +217,10 @@ impl PdfCraftApp {
-     /// in `last_snapshot`), at the current zoom or [`SNAPSHOT_MIN_SCALE`] if that is finer.
-     pub fn snapshot(&mut self, index: usize, page: usize, view_rect: [f32; 4]) -> Result<(u32, u32), String> {
-         let (w, h, rgba) = self.render_area(index, page, view_rect)?;
--        #[cfg(not(target_arch = "wasm32"))]
-+        // Not built for Android: `arboard` has no backend there. The snapshot itself is still
-+        // taken (`last_snapshot`), which is what the Copy/Export paths in this window use; only
-+        // the system-wide clipboard is out of reach, as it is on the web.
-+        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-         if self.system_clipboard {
-             let img = arboard::ImageData { width: w as usize, height: h as usize, bytes: std::borrow::Cow::Borrowed(&rgba) };
-             crate::os_clipboard::with(|c| c.set_image(img)).map_err(|e| e.to_string())?;
-diff --git a/crates/ui-egui/src/dialogs/comment_props.rs b/crates/ui-egui/src/dialogs/comment_props.rs
-index 8a535a83d..c9722d7f4 100644
---- a/crates/ui-egui/src/dialogs/comment_props.rs
-+++ b/crates/ui-egui/src/dialogs/comment_props.rs
-@@ -58,7 +58,7 @@ impl PdfCraftApp {
-             None => {
-                 // Attached on a later frame, and only to the document it was started on.
-                 let target = self.active_ids().map(|(_, id)| id);
--                let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Attach a file"));
-+                let dialog = crate::rfd::AsyncFileDialog::new().set_title(tl!("Attach a file"));
-                 self.ask_one(crate::pickers::Ask::File(dialog), target, move |app, p| match std::fs::read(&p) {
-                     Ok(data) => {
-                         app.add_attachment_comment(page, at, p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), data)
-diff --git a/crates/ui-egui/src/dialogs/marks_ui.rs b/crates/ui-egui/src/dialogs/marks_ui.rs
-index f2358070b..a1d4b44e3 100644
---- a/crates/ui-egui/src/dialogs/marks_ui.rs
-+++ b/crates/ui-egui/src/dialogs/marks_ui.rs
-@@ -785,7 +785,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
-     // Browse…: the picker answers on a later frame, into the draft.
-     #[cfg(not(target_arch = "wasm32"))]
-     if browse {
--        let dialog = rfd::AsyncFileDialog::new()
-+        let dialog = crate::rfd::AsyncFileDialog::new()
-             .add_filter_any_case(tl!("PDF or image"), &["pdf", "png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"]);
-         let epoch = app.dialog_epoch();
-         app.ask_one(crate::pickers::Ask::File(dialog), None, move |app, p| {
-diff --git a/crates/ui-egui/src/editing/save.rs b/crates/ui-egui/src/editing/save.rs
-index 77eb9c2b5..5755c42a8 100644
---- a/crates/ui-egui/src/editing/save.rs
-+++ b/crates/ui-egui/src/editing/save.rs
-@@ -103,7 +103,7 @@ impl PdfCraftApp {
-                 (SaveTarget::InPlace, Some(p), _) if !is_mail_temp_copy(&p) && !self.recovered_paths.contains(&id) => p,
-                 _ => {
-                     let name = if name.to_ascii_lowercase().ends_with(".pdf") { name } else { format!("{name}.pdf") };
--                    let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(name);
-+                    let dialog = crate::rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(name);
-                     let dialog = in_document_folder(dialog, doc_path.as_deref());
-                     // The bytes are taken once the user has chosen, so edits made meanwhile are saved too.
-                     self.ask_one(crate::pickers::Ask::Save(dialog), None, move |app, dest| {
-@@ -396,7 +396,7 @@ pub(crate) fn save_dialog_folder(path: Option<&str>) -> Option<std::path::PathBu
- }
- 
- /// `dialog` opened in the folder of the document stored at `path` ([`save_dialog_folder`]).
--pub(crate) fn in_document_folder(dialog: rfd::AsyncFileDialog, path: Option<&str>) -> rfd::AsyncFileDialog {
-+pub(crate) fn in_document_folder(dialog: crate::rfd::AsyncFileDialog, path: Option<&str>) -> crate::rfd::AsyncFileDialog {
-     match save_dialog_folder(path) {
-         Some(dir) => dialog.set_directory(dir),
-         None => dialog,
-diff --git a/crates/ui-egui/src/home/folders_ui.rs b/crates/ui-egui/src/home/folders_ui.rs
-index 60e130420..8d6da0b99 100644
---- a/crates/ui-egui/src/home/folders_ui.rs
-+++ b/crates/ui-egui/src/home/folders_ui.rs
-@@ -213,7 +213,7 @@ impl PdfCraftApp {
-     pub fn pin_folder_dialog(&mut self) {
-         #[cfg(not(target_arch = "wasm32"))]
-         {
--            let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Pin a folder to Home").to_string());
-+            let dialog = crate::rfd::AsyncFileDialog::new().set_title(tl!("Pin a folder to Home").to_string());
-             self.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| {
-                 app.pin_folder(&dir.to_string_lossy());
-             });
+     fn put_file_on_clipboard(&mut self, _name: &str, _bytes: &[u8]) -> Result<(), String> {
+         Err("the web version can't put files on the clipboard yet; use Save Image As".to_string())
 diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
-index 3ab85e0c4..5c308c890 100644
+index 8a35f51cd..830d410d2 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
 @@ -49,6 +49,8 @@ pub mod marks {
  }
  pub use content_ui::TextDraft;
  pub use create_ui::Clip;
-+#[cfg(target_os = "android")]
-+pub use create_ui::install_clipboard_text;
- pub use link_ui::LinkDraft;
- pub use optimize_ui::{OptimizeDraft, OptimizeTab};
++pub use link_ui::LinkDraft;
++pub use optimize_ui::OptimizeDraft;
  pub use sign_ui::{DigitalIdEntry, SignDraft, SignGraphic, SignStep};
-@@ -66,6 +68,9 @@ pub use print_ui::{
- };
- pub use redact_ui::{HiddenDraft, PagesDraft as RedactPagesDraft, RedactPrefs, SearchDraft as RedactSearchDraft, SearchMode as RedactSearchMode};
+ mod dialogs;
+ pub use edit_text_ui::{CropMode, ImageSelection};
+@@ -65,6 +67,10 @@ pub use print_ui::{
+ pub use redact_ui::{HiddenDraft, RedactPrefs, SearchDraft as RedactSearchDraft, SearchMode as RedactSearchMode};
+ pub use tab_group::{TabGroup, TabGroupColor, TabGroupId};
  pub mod i18n;
-+/// The native file dialogs this crate asks for, resolved under one name on every platform:
-+/// `crate::rfd`. See [`rfd`] for why the name is resolved here and not in `Cargo.toml`.
-+pub mod rfd;
- pub mod theme;
++#[cfg(target_os = "android")]
++pub(crate) mod android_clipboard;
++#[cfg(target_os = "android")]
++pub use android_clipboard::install_clipboard;
  pub mod viewer_prefs;
- mod widgets;
-@@ -98,7 +103,7 @@ mod state;
- mod tools;
- mod workflows;
+ // PLAN: the lead adds `mod notices; mod icons; mod brand; mod colour_picker; pub mod fonts;` here, and `pub mod settings;` in app.rs, at combine (L-212).
  
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
- pub(crate) mod os_clipboard;
+@@ -226,7 +232,7 @@ pub struct PdfCraftApp {
+     /// Files the operating system, another launch, a drop or the embedding page asked to open.
+     intake: craft::platform::open::FileIntake,
+     /// The native file panels the host's file service asks through; pumped every pass.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+     file_panels: Option<craft::dialogs::service::FilePanels>,
+     /// The settings store the preferences are read from and written to.
+     pub(crate) settings: Option<settings::Store>,
+diff --git a/crates/ui-egui/src/persist/recovery.rs b/crates/ui-egui/src/persist/recovery.rs
+index cd4c95b07..5759f8877 100644
+--- a/crates/ui-egui/src/persist/recovery.rs
++++ b/crates/ui-egui/src/persist/recovery.rs
+@@ -17,7 +17,9 @@ use std::path::PathBuf;
+ use std::time::SystemTime;
  
  #[cfg(not(target_arch = "wasm32"))]
-@@ -746,7 +751,10 @@ pub struct PdfCraftApp {
-     pub html_clipboard_override: Option<HtmlClipboard>,
-     /// The system clipboard Copy with formatting writes to, kept open so that X11 goes on
-     /// serving the copy after the frame.
--    #[cfg(not(target_arch = "wasm32"))]
-+    ///
-+    /// Not built for Android: `arboard` has no backend there, so Copy with formatting falls
-+    /// back to the plain text copy (`app/clipboard.rs`).
-+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-     os_clipboard: Option<arboard::Clipboard>,
-     /// What ⌘V reads instead of the system clipboard (tests).
-     pub clipboard_override: Option<create_ui::Clip>,
-diff --git a/crates/ui-egui/src/platform/file_filter.rs b/crates/ui-egui/src/platform/file_filter.rs
-index 47e11bae7..78a97c148 100644
---- a/crates/ui-egui/src/platform/file_filter.rs
-+++ b/crates/ui-egui/src/platform/file_filter.rs
-@@ -13,6 +13,7 @@ pub(crate) trait AddFilterAnyCase {
-     fn add_filter_any_case(self, name: impl Into<String>, extensions: &[impl AsRef<str>]) -> Self;
+-use craft::platform::autosave::{AutosaveDoc, RecoveryEntry, SettingsMode, adopt_legacy_recovery, recovery_dir};
++use craft::platform::autosave::{AutosaveDoc, RecoveryEntry};
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
++use craft::platform::autosave::{SettingsMode, adopt_legacy_recovery, recovery_dir};
+ use craft::ui::dialog::{DialogResult, RecoveredDocument, RecoveryAnswer, RecoveryDialog};
+ 
+ use crate::PdfCraftApp;
+@@ -47,8 +49,9 @@ pub fn default_dir() -> Option<PathBuf> {
  }
  
-+#[cfg(not(target_os = "android"))]
- impl AddFilterAnyCase for rfd::AsyncFileDialog {
-     fn add_filter_any_case(self, name: impl Into<String>, extensions: &[impl AsRef<str>]) -> Self {
-         let globs: Vec<String> = extensions.iter().map(|e| any_case(e.as_ref(), CASE_SENSITIVE_GLOBS)).collect();
-diff --git a/crates/ui-egui/src/platform/pickers.rs b/crates/ui-egui/src/platform/pickers.rs
-index 17a1acb1b..bf06795dd 100644
---- a/crates/ui-egui/src/platform/pickers.rs
-+++ b/crates/ui-egui/src/platform/pickers.rs
-@@ -45,13 +45,13 @@ pub enum PickFor {
- /// Which native panel to show.
- pub(crate) enum Ask {
-     /// Choose one existing file.
--    File(rfd::AsyncFileDialog),
-+    File(crate::rfd::AsyncFileDialog),
-     /// Choose one or more existing files.
--    Files(rfd::AsyncFileDialog),
-+    Files(crate::rfd::AsyncFileDialog),
-     /// Choose a folder.
--    Folder(rfd::AsyncFileDialog),
-+    Folder(crate::rfd::AsyncFileDialog),
-     /// Choose where to save a file.
--    Save(rfd::AsyncFileDialog),
-+    Save(crate::rfd::AsyncFileDialog),
- }
- 
- /// What to do with the chosen paths, on a later frame.
-@@ -170,7 +170,7 @@ impl Pickers {
- impl PdfCraftApp {
-     /// Show a native picker for `pick_for` without blocking the frame. The choice is used on a
-     /// later frame by [`Self::process_picked`].
--    pub(crate) fn pick(&mut self, pick_for: PickFor, dialog: rfd::AsyncFileDialog, multiple: bool) {
-+    pub(crate) fn pick(&mut self, pick_for: PickFor, dialog: crate::rfd::AsyncFileDialog, multiple: bool) {
-         // Insert and Replace edit the active document: remember which one.
-         let target = match pick_for {
-             PickFor::Files(purpose) if purpose.edits_active_document() => self.active_ids().map(|(_, id)| id),
-@@ -217,7 +217,7 @@ impl PdfCraftApp {
-         }
-         // On macOS creating the future shows the panel; it must happen here, on the main thread.
-         let ctx = self.ctx.clone();
--        let one = |h: Option<rfd::FileHandle>| h.map(|h| h.path().to_path_buf()).into_iter().collect::<Vec<_>>();
-+        let one = |h: Option<crate::rfd::FileHandle>| h.map(|h| h.path().to_path_buf()).into_iter().collect::<Vec<_>>();
-         let started = match ask {
-             Ask::File(d) => {
-                 let pick = d.pick_file();
-@@ -398,9 +398,9 @@ mod tests {
-         app.pick_override = Some(vec!["c.pdf".into()]);
-         let got = Arc::new(Mutex::new(Vec::new()));
-         let first = got.clone();
--        assert!(app.ask(Ask::Save(rfd::AsyncFileDialog::new()), None, move |_, _| first.lock().unwrap().push("first")));
-+        assert!(app.ask(Ask::Save(crate::rfd::AsyncFileDialog::new()), None, move |_, _| first.lock().unwrap().push("first")));
-         let second = got.clone();
--        assert!(app.ask(Ask::Folder(rfd::AsyncFileDialog::new()), None, move |_, _| second.lock().unwrap().push("second")));
-+        assert!(app.ask(Ask::Folder(crate::rfd::AsyncFileDialog::new()), None, move |_, _| second.lock().unwrap().push("second")));
-         assert!(app.toast.as_ref().is_some_and(|(m, _)| m.contains("will open when it closes")), "the user is told it will follow");
-         app.process_picked();
-         assert_eq!(*got.lock().unwrap(), vec!["first"], "the waiting picker shows only once the first one is answered");
-@@ -417,7 +417,7 @@ mod tests {
-         app.pickers.showing.store(true, Ordering::SeqCst);
-         let got = Arc::new(Mutex::new(Vec::new()));
-         let into = got.clone();
--        assert!(app.ask(Ask::File(rfd::AsyncFileDialog::new()), None, move |_, paths| into.lock().unwrap().extend(paths)));
-+        assert!(app.ask(Ask::File(crate::rfd::AsyncFileDialog::new()), None, move |_, paths| into.lock().unwrap().extend(paths)));
-         app.process_picked();
-         assert!(got.lock().unwrap().is_empty(), "the showing picker still owns the flag");
-         app.pickers.deliver(None, vec![], Box::new(|_, _| {}));
-@@ -646,13 +646,13 @@ mod tests {
-         app.pick_override = Some(vec!["first.fdf".into()]);
-         let got = Arc::new(Mutex::new(Vec::new()));
-         let into = got.clone();
--        assert!(app.ask(Ask::Files(rfd::AsyncFileDialog::new()), None, move |app, _| {
-+        assert!(app.ask(Ask::Files(crate::rfd::AsyncFileDialog::new()), None, move |app, _| {
-             // Merge data: the spreadsheet's save picker, asked from the first pick's closure.
--            assert!(app.ask(Ask::Save(rfd::AsyncFileDialog::new()), None, move |_, _| into.lock().unwrap().push("chained")));
-+            assert!(app.ask(Ask::Save(crate::rfd::AsyncFileDialog::new()), None, move |_, _| into.lock().unwrap().push("chained")));
-         }));
-         // Another command asks for a picker before the frame uses the first pick: it waits.
-         let other = got.clone();
--        assert!(app.ask(Ask::File(rfd::AsyncFileDialog::new()), None, move |_, _| other.lock().unwrap().push("other")));
-+        assert!(app.ask(Ask::File(crate::rfd::AsyncFileDialog::new()), None, move |_, _| other.lock().unwrap().push("other")));
-         for _ in 0..4 {
-             app.process_picked();
-         }
-diff --git a/crates/ui-egui/src/rfd.rs b/crates/ui-egui/src/rfd.rs
-new file mode 100644
-index 000000000..3e3dcf4e4
---- /dev/null
-+++ b/crates/ui-egui/src/rfd.rs
-@@ -0,0 +1,35 @@
-+//! The native file dialogs this crate asks for, resolved under one name on every platform:
-+//! `crate::rfd`.
-+//!
-+//! # Why the name is resolved here and not in `Cargo.toml`
-+//!
-+//! Everything above `PdfCraftApp`'s own drawing wants a path the user chose, and the desktop gets
-+//! one from `crate::rfd::AsyncFileDialog`: the future is created on the UI thread (macOS shows the panel
-+//! there), a worker thread waits for it, and the app uses the choice on a later frame. That is the
-+//! whole of `platform/pickers.rs`, and 50 call sites build a dialog with it.
-+//!
-+//! On Android `rfd` has no backend at all. Its `backend.rs` compiles no module for a target that
-+//! is neither Linux/BSD, macOS, Windows nor wasm32: the `FilePickerDialogImpl` family is declared
-+//! and nothing implements it, so the build fails at the first call with `the trait bound
-+//! FileDialog: FilePickerDialogImpl is not satisfied`. Android's own picker is not a substitute —
-+//! the Storage Access Framework needs `startActivityForResult`, which `android-activity` 0.6 does
-+//! not expose.
-+//!
-+//! The shell cannot supply another crate *called* `rfd` either: Cargo refuses a dependency whose
-+//! source path differs per target ("Dependency 'rfd' has different source paths depending on the
-+//! build target. Each dependency must have a single canonical source path irrespective of build
-+//! target."). So the name is resolved here instead. Every call site says `crate::rfd::…`, and this
-+//! module is the real `rfd` wherever it exists and a host-backed stand-in on Android.
-+//!
-+//! Nothing about the desktop changes: `pub use ::rfd::*` is the same crate, the same types and the
-+//! same behaviour it always had, reached through one extra hop.
-+
-+#[cfg(not(target_os = "android"))]
-+pub use ::rfd::*;
-+
-+/// The Android stand-in, in its own file so the re-export above stays one line.
-+#[cfg(target_os = "android")]
-+#[path = "rfd_android.rs"]
-+mod android;
-+#[cfg(target_os = "android")]
-+pub use android::{AsyncFileDialog, FileHandle, Kind, Request, install_picker};
-diff --git a/crates/ui-egui/src/rfd_android.rs b/crates/ui-egui/src/rfd_android.rs
-new file mode 100644
-index 000000000..56e86adba
---- /dev/null
-+++ b/crates/ui-egui/src/rfd_android.rs
-@@ -0,0 +1,213 @@
-+//! `rfd` on Android: the same calls, answered by the host's own picker.
-+//!
-+//! # What this is
-+//!
-+//! A drop-in replacement for the small part of `rfd` this crate uses — `AsyncFileDialog` with its
-+//! filters and its four `pick_*`/`save_file` futures, and `FileHandle`. The calls are unchanged;
-+//! what answers them is not a native panel but the Android shell, which draws a picker with egui
-+//! (it has no other way to show one) and is the only party that can.
-+//!
-+//! # How the answer gets back
-+//!
-+//! `platform/pickers.rs` creates the future on the UI thread and blocks a worker thread on it
-+//! (`pollster::block_on`), because on macOS the panel has to be created on the UI thread while
-+//! the waiting must not be. This keeps that shape exactly:
-+//!
-+//! 1. `pick_file()`/`save_file()`/… **register the request with the host immediately** — it is
-+//!    called from `PdfCraftApp::ask` during `ui`, which is the only moment that has an egui frame
-+//!    to draw in — and return a future that waits on a channel.
-+//! 2. The shell draws the picker, and answers on that channel when the user chooses or cancels
-+//!    (an empty answer means cancelled; `platform/pickers.rs` already reads that as one).
-+//! 3. The worker wakes, queues the pick, and wakes the window; the app uses it on a later frame.
-+//!
-+//! The future blocks the thread that polls it. That is not a slip: it is a dedicated worker, which
-+//! is what rfd's own Linux backend does, and the alternative — polling the channel from `poll` —
-+//! would need a waker the picker has no way to reach.
-+//!
-+//! # When no picker is installed
-+//!
-+//! A test, or a host that forgot to install one, gets "cancelled" at once with an error in the
-+//! log. Waiting for a dialog that can never be drawn would look like a hang.
-+
-+use std::future::Future;
-+use std::path::{Path, PathBuf};
-+use std::sync::OnceLock;
-+use std::sync::mpsc::{Receiver, channel};
-+
-+/// Which panel was asked for.
-+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-+pub enum Kind {
-+    /// One existing file.
-+    File,
-+    /// One or more existing files.
-+    Files,
-+    /// A folder.
-+    Folder,
-+    /// A path to save to.
-+    Save,
-+}
-+
-+/// What the picker is being asked to show.
-+///
-+/// `extensions` is every extension the filters named, flattened: the picker lists files, and a
-+/// tablet has no room for filter group labels. An empty list means every file is listed.
-+#[derive(Clone, Debug)]
-+pub struct Request {
-+    pub kind: Kind,
-+    /// The dialog's title, as the caller set it (`set_title`).
-+    pub title: Option<String>,
-+    /// Extensions the listing is filtered to.
-+    pub extensions: Vec<String>,
-+    /// A suggested file name (`set_file_name`), for a Save panel.
-+    pub suggested_name: Option<String>,
-+}
-+
-+/// The host's picker: show `request`, and answer on the receiver it returns.
-+///
-+/// An empty answer means the user cancelled — never a dropped sender, which `platform/pickers.rs` would
-+/// also read as cancelled but which would hide a picker that died.
-+pub type Picker = Box<dyn Fn(Request) -> Receiver<Vec<PathBuf>> + Send + Sync>;
-+
-+/// The one picker the host installed.
-+static PICKER: OnceLock<Picker> = OnceLock::new();
-+
-+/// Give the dialogs their implementation. Called once by the Android shell, before the first
-+/// frame; a second call is logged and ignored.
-+pub fn install_picker(picker: Picker) {
-+    if PICKER.set(picker).is_err() {
-+        log::warn!("a file picker is already installed; this one is ignored");
-+    }
-+}
-+
-+/// Ask the host to show `request`.
-+fn start(request: Request) -> Receiver<Vec<PathBuf>> {
-+    match PICKER.get() {
-+        Some(picker) => picker(request),
-+        None => {
-+            log::error!("no file picker installed: {:?} is cancelled", request.kind);
-+            let (answer, picks) = channel();
-+            let _ = answer.send(Vec::new());
-+            picks
-+        }
-+    }
-+}
-+
-+/// A file the user chose.
-+///
-+/// rfd's `FileHandle` in one field: the path is the whole of it, because a path is what this
-+/// platform can hand back — there is no `File` object to hold on to, as there is on the web.
-+#[derive(Clone, Debug, PartialEq, Eq)]
-+pub struct FileHandle(PathBuf);
-+
-+impl FileHandle {
-+    /// The path the user chose.
-+    pub fn path(&self) -> &Path {
-+        &self.0
-+    }
-+
-+    /// rfd's name for the same thing, kept so call sites do not care which platform they are on.
-+    pub fn inner(&self) -> &Path {
-+        &self.0
-+    }
-+
-+    /// The last component of the path, as rfd's does.
-+    pub fn file_name(&self) -> String {
-+        self.0.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
-+    }
-+
-+    /// The file's bytes, read now. An unreadable file logs and reads as empty, which is what rfd's
-+    /// native `read` does with an I/O error.
-+    pub async fn read(&self) -> Vec<u8> {
-+        match std::fs::read(&self.0) {
-+            Ok(bytes) => bytes,
-+            Err(e) => {
-+                log::error!("couldn't read {}: {e}", self.0.display());
-+                Vec::new()
-+            }
-+        }
-+    }
-+}
-+
-+/// rfd's `AsyncFileDialog`, as far as this crate uses it: a builder, and the four futures.
-+///
-+/// Building one has no effect — only the `pick_*`/`save_file` call does — so a dialog built and
-+/// then not used (as `files_picker(purpose)` is, on a path that returns early) shows nothing.
-+#[derive(Clone, Debug, Default)]
-+pub struct AsyncFileDialog {
-+    title: Option<String>,
-+    extensions: Vec<String>,
-+    file_name: Option<String>,
-+}
-+
-+impl AsyncFileDialog {
-+    pub fn new() -> Self {
-+        Self::default()
-+    }
-+
-+    /// Add a filter. The label is dropped: the picker filters the listing by extension and has no
-+    /// room for group headings — but it must be accepted, because every call site passes one.
-+    pub fn add_filter(mut self, _label: impl Into<String>, extensions: &[impl ToString]) -> Self {
-+        self.extensions.extend(extensions.iter().map(|e| e.to_string()));
-+        self
-+    }
-+
-+    /// Port of `AddFilterAnyCase::add_filter_any_case`: on Android the SAF picker filters by
-+    /// extension and is case-insensitive already, so just forward to `add_filter`.
-+    pub fn add_filter_any_case(mut self, _label: impl Into<String>, extensions: &[impl AsRef<str>]) -> Self {
-+        self.extensions.extend(extensions.iter().map(|e| e.as_ref().to_string()));
-+        self
-+    }
-+
-+    pub fn set_title(mut self, title: impl Into<String>) -> Self {
-+        self.title = Some(title.into());
-+        self
-+    }
-+
-+    pub fn set_file_name(mut self, file_name: impl Into<String>) -> Self {
-+        self.file_name = Some(file_name.into());
-+        self
-+    }
-+
-+    /// Ignored, deliberately: the directory a desktop caller suggests is a desktop path, and the
-+    /// picker starts in the app's own folder instead, which is the only one it knows is reachable.
-+    pub fn set_directory<P: AsRef<Path>>(self, _directory: P) -> Self {
-+        self
-+    }
-+
-+    fn ask(&self, kind: Kind) -> Receiver<Vec<PathBuf>> {
-+        start(Request {
-+            kind,
-+            title: self.title.clone(),
-+            extensions: self.extensions.clone(),
-+            suggested_name: self.file_name.clone(),
-+        })
-+    }
-+
-+    /// One file, or `None` when the user cancelled.
-+    pub fn pick_file(self) -> impl Future<Output = Option<FileHandle>> {
-+        let picks = self.ask(Kind::File);
-+        async move { picks.recv().ok().and_then(|paths| paths.into_iter().next()).map(FileHandle) }
-+    }
-+
-+    /// Several files, or `None` when the user cancelled. rfd returns `Some(vec![])` for an empty
-+    /// multi-selection; `platform/pickers.rs` reads both as "nothing to do", so `None` is the honest one.
-+    pub fn pick_files(self) -> impl Future<Output = Option<Vec<FileHandle>>> {
-+        let picks = self.ask(Kind::Files);
-+        async move {
-+            let paths = picks.recv().ok().unwrap_or_default();
-+            (!paths.is_empty()).then(|| paths.into_iter().map(FileHandle).collect())
-+        }
-+    }
-+
-+    /// One folder, or `None` when the user cancelled.
-+    pub fn pick_folder(self) -> impl Future<Output = Option<FileHandle>> {
-+        let picks = self.ask(Kind::Folder);
-+        async move { picks.recv().ok().and_then(|paths| paths.into_iter().next()).map(FileHandle) }
-+    }
-+
-+    /// A path to write to, or `None` when the user cancelled.
-+    pub fn save_file(self) -> impl Future<Output = Option<FileHandle>> {
-+        let picks = self.ask(Kind::Save);
-+        async move { picks.recv().ok().and_then(|paths| paths.into_iter().next()).map(FileHandle) }
-+    }
-+}
+ /// The recovery folder of this machine, after moving what the old folder ([`default_dir`]) holds
+-/// into it. The app's constructor takes it through its services.
+-#[cfg(not(target_arch = "wasm32"))]
++/// into it. The app's constructor takes it through its services. Android's shell names the folder
++/// itself (its app data folder), so this is unused there.
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
+     if let Some(root) = crate::settings::nightly_profile_root() {
+         return Some(root.join("autosave"));
 diff --git a/crates/ui-egui/src/tools/content_ui.rs b/crates/ui-egui/src/tools/content_ui.rs
-index 6dab2483e..eb4df656b 100644
+index a8a75bc87..49609b68b 100644
 --- a/crates/ui-egui/src/tools/content_ui.rs
 +++ b/crates/ui-egui/src/tools/content_ui.rs
-@@ -956,7 +956,7 @@ impl crate::PdfCraftApp {
-             Some(p) if p.ends_with(".png") || p.ends_with(".jpg") => read(self, p.into()),
-             Some(_) => {}
-             None => {
--                let dialog = rfd::AsyncFileDialog::new()
-+                let dialog = crate::rfd::AsyncFileDialog::new()
-                     .add_filter_any_case(tl!("Images"), &["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"])
-                     .set_title(title);
-                 let target = self.active_ids().map(|(_, id)| id);
-@@ -1016,7 +1016,10 @@ impl crate::PdfCraftApp {
-         }
-         let Some(pixels) = self.session.get(id).map(|d| d.page_image_rgba(page, index)) else { return false };
-         let copied = pixels.and_then(|(w, h, rgba)| {
--            #[cfg(not(target_arch = "wasm32"))]
-+            // Not built for Android: `arboard` has no backend there. The copy itself still
-+            // happens (`last_copied_image`), which is what the page's own Copy/Export paths use;
-+            // only the system-wide clipboard is out of reach, as it is on the web.
-+            #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-             if self.system_clipboard {
-                 let img = arboard::ImageData { width: w as usize, height: h as usize, bytes: std::borrow::Cow::Borrowed(&rgba) };
-                 crate::os_clipboard::with(|c| c.set_image(img)).map_err(|e| e.to_string())?;
-@@ -1172,7 +1175,7 @@ impl crate::PdfCraftApp {
-         if self.clipboard_override.is_some() {
+@@ -1469,7 +1469,13 @@ impl crate::PdfCraftApp {
+         if self.clipboard.has(&[TEXT]) {
              return false;
          }
 -        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
++        {
++            self.clipboard.has(&[BITMAP])
++        }
++        // Android's clipboard bridge carries text only, so there is never a system image to paste
++        // (the app's own Copy Image still records `last_copied_image`).
++        #[cfg(target_os = "android")]
          {
-             if self.system_clipboard {
-                 return matches!(crate::os_clipboard::for_image_paste(), Some(crate::create_ui::Clip::Image { .. }));
-@@ -1212,16 +1215,16 @@ impl crate::PdfCraftApp {
-     }
- 
-     fn paste_image_internal(&mut self, page: usize, rect: Option<[f64; 4]>, at: Option<[f64; 2]>) -> bool {
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-         let system = if self.clipboard_override.is_none() && self.system_clipboard { crate::os_clipboard::for_image_paste() } else { None };
--        #[cfg(target_arch = "wasm32")]
-+        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
-         let system = None;
-         self.paste_image_with_system(
-             page,
-             rect,
-             at,
-             system,
--            cfg!(not(target_arch = "wasm32")) && self.system_clipboard,
-+            cfg!(all(not(target_arch = "wasm32"), not(target_os = "android"))) && self.system_clipboard,
-             self.clipboard_override.clone(),
-         )
-     }
-diff --git a/crates/ui-egui/src/tools/fill_sign.rs b/crates/ui-egui/src/tools/fill_sign.rs
-index 7f67cf065..e03ecb620 100644
---- a/crates/ui-egui/src/tools/fill_sign.rs
-+++ b/crates/ui-egui/src/tools/fill_sign.rs
-@@ -886,7 +886,7 @@ impl crate::PdfCraftApp {
-         let epoch = self.dialog_epoch();
-         let initials = self.signature_draft.initials;
-         let scan = self.signature_draft.scan_mode;
--        let dialog = rfd::AsyncFileDialog::new().add_filter_any_case(tl!(if scan { "Photo" } else { "Image" }), &["png", "jpg", "jpeg"]);
-+        let dialog = crate::rfd::AsyncFileDialog::new().add_filter_any_case(tl!(if scan { "Photo" } else { "Image" }), &["png", "jpg", "jpeg"]);
-         #[cfg(not(target_arch = "wasm32"))]
-         self.ask_one(crate::pickers::Ask::File(dialog), None, move |app, path| {
-             if app.dialog_epoch() != epoch
-diff --git a/crates/ui-egui/src/tools/measure_ui.rs b/crates/ui-egui/src/tools/measure_ui.rs
-index 66e7ada93..d8da7addd 100644
---- a/crates/ui-egui/src/tools/measure_ui.rs
-+++ b/crates/ui-egui/src/tools/measure_ui.rs
-@@ -720,7 +720,7 @@ fn export_csv(app: &mut PdfCraftApp) {
-                 match app.export_dir_override.as_ref().map(|d| std::path::PathBuf::from(d).join("measurements.csv")) {
-                     Some(path) => write(app, path),
-                     None => {
--                        let dialog = rfd::AsyncFileDialog::new().set_file_name("measurements.csv").add_filter_any_case("CSV", &["csv"]);
-+                        let dialog = crate::rfd::AsyncFileDialog::new().set_file_name("measurements.csv").add_filter_any_case("CSV", &["csv"]);
-                         app.ask_one(crate::pickers::Ask::Save(dialog), None, write);
-                     }
-                 }
-diff --git a/crates/ui-egui/src/tools/sign_ui.rs b/crates/ui-egui/src/tools/sign_ui.rs
-index 56410eeb3..d7f480f39 100644
---- a/crates/ui-egui/src/tools/sign_ui.rs
-+++ b/crates/ui-egui/src/tools/sign_ui.rs
-@@ -591,7 +591,7 @@ impl PdfCraftApp {
-             Some(p) => sign_and_save(self, PathBuf::from(p)),
-             #[cfg(not(target_arch = "wasm32"))]
-             None => {
--                let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(format!("{stem}_signed.pdf"));
-+                let dialog = crate::rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(format!("{stem}_signed.pdf"));
-                 let dialog = crate::editing::in_document_folder(dialog, folder.as_deref());
-                 // The signature's page, rectangle and field refer to the document as it is now:
-                 // the pick is dropped (with a notice) if it is edited or switched away from
-@@ -623,7 +623,7 @@ impl PdfCraftApp {
-     #[cfg(not(target_arch = "wasm32"))]
-     pub(crate) fn pick_sign_graphic_image(&mut self) {
-         let epoch = self.dialog_epoch();
--        let dialog = rfd::AsyncFileDialog::new().add_filter_any_case(tl!("Image"), &["png", "jpg", "jpeg"]);
-+        let dialog = crate::rfd::AsyncFileDialog::new().add_filter_any_case(tl!("Image"), &["png", "jpg", "jpeg"]);
-         self.ask_one(crate::pickers::Ask::File(dialog), None, move |app, path| {
-             if app.dialog_epoch() != epoch || app.dialog != Some(crate::Dialog::Sign) {
-                 return;
-diff --git a/crates/ui-egui/src/tools/sign_ui/dialog.rs b/crates/ui-egui/src/tools/sign_ui/dialog.rs
-index 2e5a31957..30bc64124 100644
---- a/crates/ui-egui/src/tools/sign_ui/dialog.rs
-+++ b/crates/ui-egui/src/tools/sign_ui/dialog.rs
-@@ -236,7 +236,7 @@ fn configure(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
-     // The picker answers on a later frame, into the draft if the same dialog is still open.
-     #[cfg(not(target_arch = "wasm32"))]
-     if browse {
--        let dialog = rfd::AsyncFileDialog::new().add_filter_any_case(tl!("Digital ID"), &["p12", "pfx"]);
-+        let dialog = crate::rfd::AsyncFileDialog::new().add_filter_any_case(tl!("Digital ID"), &["p12", "pfx"]);
-         let epoch = app.dialog_epoch();
-         app.ask_one(crate::pickers::Ask::File(dialog), None, move |app, p| {
-             // Not one closed meanwhile, or opened again since.
-diff --git a/crates/ui-egui/src/tools/stamps_ui.rs b/crates/ui-egui/src/tools/stamps_ui.rs
-index 6bc393ab3..e12e4eea2 100644
---- a/crates/ui-egui/src/tools/stamps_ui.rs
-+++ b/crates/ui-egui/src/tools/stamps_ui.rs
-@@ -222,7 +222,7 @@ impl PdfCraftApp {
-                 Some(p) if [".png", ".jpg", ".pdf"].iter().any(|e| p.ends_with(e)) => read(self, p.into()),
-                 Some(_) => {}
-                 None => {
--                    let dialog = rfd::AsyncFileDialog::new()
-+                    let dialog = crate::rfd::AsyncFileDialog::new()
-                         .add_filter_any_case(tl!("PDF or image"), &["pdf", "png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"])
-                         .set_title(tl!("Select a file for the stamp"));
-                     self.ask_one(crate::pickers::Ask::File(dialog), None, read);
-diff --git a/crates/ui-egui/src/workflows/actions_ui.rs b/crates/ui-egui/src/workflows/actions_ui.rs
-index 55b94039c..e3a263723 100644
---- a/crates/ui-egui/src/workflows/actions_ui.rs
-+++ b/crates/ui-egui/src/workflows/actions_ui.rs
-@@ -79,7 +79,7 @@ impl PdfCraftApp {
-         match self.export_dir_override.clone() {
-             Some(d) => self.run_action_into(action, files, d.into()),
-             None => {
--                let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the results").to_string());
-+                let dialog = crate::rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the results").to_string());
-                 self.ask_one(crate::pickers::Ask::Folder(dialog), None, move |app, dir| app.run_action_into(action, files, dir));
-             }
+             self.clipboard.has(&[BITMAP])
          }
-@@ -190,7 +190,7 @@ impl PdfCraftApp {
-             match self.action_files_override.clone() {
-                 Some(p) => run(self, p.into_iter().map(std::path::PathBuf::from).collect()),
-                 None => {
--                    let dialog = rfd::AsyncFileDialog::new().set_title(title).add_filter_any_case("PDF", &["pdf"]);
-+                    let dialog = crate::rfd::AsyncFileDialog::new().set_title(title).add_filter_any_case("PDF", &["pdf"]);
-                     self.ask(crate::pickers::Ask::Files(dialog), None, run);
-                 }
-             }
-diff --git a/crates/ui-egui/src/workflows/combine_ui/session.rs b/crates/ui-egui/src/workflows/combine_ui/session.rs
-index 124260031..2cb780fe3 100644
---- a/crates/ui-egui/src/workflows/combine_ui/session.rs
-+++ b/crates/ui-egui/src/workflows/combine_ui/session.rs
-@@ -394,7 +394,7 @@ impl PdfCraftApp {
-         #[cfg(not(target_arch = "wasm32"))]
-         {
-             let title = if recursive { tl!("Add folder and subfolders") } else { tl!("Add folder") };
--            let dialog = rfd::AsyncFileDialog::new().set_title(title);
-+            let dialog = crate::rfd::AsyncFileDialog::new().set_title(title);
-             self.ask_one(crate::pickers::Ask::Folder(dialog), None, move |app, dir| app.add_folder_to_combine(&dir, recursive));
-         }
-         #[cfg(target_arch = "wasm32")]
-diff --git a/crates/ui-egui/src/workflows/create_ui.rs b/crates/ui-egui/src/workflows/create_ui.rs
-index ab3412972..9f236c4ef 100644
---- a/crates/ui-egui/src/workflows/create_ui.rs
-+++ b/crates/ui-egui/src/workflows/create_ui.rs
-@@ -55,11 +55,28 @@ pub enum Clip {
-     Text(String),
- }
- 
-+/// Android's system-clipboard reader, installed by the shell (`apps/pdfcraft-android`).
-+///
-+/// `arboard` has no Android backend, and the JNI calls live in the shell crate, so the shell hands
-+/// this crate a function that reads the clipboard as text. It is a global rather than a `Services`
-+/// field because *Create ▸ Clipboard* is a menu command with no host handle in scope; installing it
-+/// once, before the first frame, is all the wiring it needs.
-+#[cfg(target_os = "android")]
-+static CLIPBOARD_TEXT: std::sync::Mutex<Option<fn() -> Option<String>>> = std::sync::Mutex::new(None);
-+
-+/// Install the Android shell's clipboard reader (called once, before the window opens).
-+#[cfg(target_os = "android")]
-+pub fn install_clipboard_text(reader: fn() -> Option<String>) {
-+    if let Ok(mut slot) = CLIPBOARD_TEXT.lock() {
-+        *slot = Some(reader);
-+    }
-+}
-+
- /// An image on the system clipboard, or else its text.
- pub(crate) const MAX_IMAGE_SIDE: usize = 16384;
- pub(crate) const MAX_IMAGE_BYTES: usize = 64 * 1024 * 1024;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
- pub(crate) fn read_clipboard() -> Option<Clip> {
-     crate::os_clipboard::with(|cb| {
-         if let Ok(img) = cb.get_image() {
-@@ -81,6 +98,13 @@ pub(crate) fn read_clipboard() -> Option<Clip> {
-     .flatten()
- }
- 
-+/// Android: text only. The shell's reader answers for text; there is no `arboard` image read.
-+#[cfg(target_os = "android")]
-+pub(crate) fn read_clipboard() -> Option<Clip> {
-+    let read = CLIPBOARD_TEXT.lock().ok().and_then(|slot| *slot)?;
-+    read().filter(|text| !text.trim().is_empty()).map(Clip::Text)
-+}
-+
- pub(crate) fn png_from_rgba(width: usize, height: usize, rgba: &[u8]) -> Result<Vec<u8>, String> {
-     let (w, h) = (u32::try_from(width).map_err(|e| e.to_string())?, u32::try_from(height).map_err(|e| e.to_string())?);
-     let expected = width.checked_mul(height).and_then(|p| p.checked_mul(4));
-@@ -172,7 +196,7 @@ impl PdfCraftApp {
-     pub(crate) fn create_from_images_dialog(&mut self) {
-         #[cfg(not(target_arch = "wasm32"))]
-         {
--            let dialog = rfd::AsyncFileDialog::new()
-+            let dialog = crate::rfd::AsyncFileDialog::new()
-                 .add_filter_any_case(tl!("Images"), &["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"])
-                 .set_title(tl!("Choose images"));
-             self.ask(crate::pickers::Ask::Files(dialog), None, |app, files| {
-@@ -272,7 +296,7 @@ impl PdfCraftApp {
-                 return self.run_optimize(id, Reduce, &settings, &[], Some(path));
-             }
-             let Some(doc) = self.session.get(id) else { return };
--            let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(optimized_name(&doc.name, Reduce));
-+            let dialog = crate::rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(optimized_name(&doc.name, Reduce));
-             let dialog = crate::editing::in_document_folder(dialog, doc.path.as_deref());
-             // With the target, a document closed, switched from or edited meanwhile isn't compressed.
-             self.ask_one(crate::pickers::Ask::Save(dialog), Some(id), move |app, path| {
-@@ -363,7 +387,7 @@ impl PdfCraftApp {
-         bytes: Arc<Vec<u8>>,
-         saved: impl FnOnce(&mut Self, String) + Send + 'static,
-     ) {
--        let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(&name);
-+        let dialog = crate::rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(&name);
-         let dialog = crate::editing::in_document_folder(dialog, folder.as_deref());
-         self.ask_one(crate::pickers::Ask::Save(dialog), None, move |app, p| {
-             let path = p.to_string_lossy().into_owned();
-diff --git a/crates/ui-egui/src/workflows/export_ui.rs b/crates/ui-egui/src/workflows/export_ui.rs
-index 5435531e8..b5947bc30 100644
---- a/crates/ui-egui/src/workflows/export_ui.rs
-+++ b/crates/ui-egui/src/workflows/export_ui.rs
-@@ -268,7 +268,7 @@ impl PdfCraftApp {
-             match self.export_dir_override.clone() {
-                 Some(d) => start(self, d.into(), true),
-                 None => {
--                    let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the exported files").to_string());
-+                    let dialog = crate::rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the exported files").to_string());
-                     self.ask_one(crate::pickers::Ask::Folder(dialog), None, move |app, dir| start(app, dir, false));
-                 }
-             }
-diff --git a/crates/ui-egui/src/workflows/files.rs b/crates/ui-egui/src/workflows/files.rs
-index bd97e7d2f..327d4f82f 100644
---- a/crates/ui-egui/src/workflows/files.rs
-+++ b/crates/ui-egui/src/workflows/files.rs
-@@ -91,8 +91,8 @@ pub(crate) fn installed_font_files(ctx: &egui::Context, reload: bool) -> Option<
- }
- 
- /// The picker for `purpose`: PDFs, and for Create and Insert also what they convert.
--fn files_picker(purpose: FilePurpose) -> rfd::AsyncFileDialog {
--    let dialog = rfd::AsyncFileDialog::new();
-+fn files_picker(purpose: FilePurpose) -> crate::rfd::AsyncFileDialog {
-+    let dialog = crate::rfd::AsyncFileDialog::new();
-     if matches!(purpose, FilePurpose::TextFont { .. }) {
-         return dialog.add_filter_any_case("TrueType / OpenType font", &["ttf", "otf"]);
-     }
-@@ -406,7 +406,7 @@ impl PdfCraftApp {
-                     Some(dir) => convert(self, std::path::PathBuf::from(dir)),
-                     None => {
-                         self.ask_one(
--                            crate::pickers::Ask::Folder(rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the exported files"))),
-+                            crate::pickers::Ask::Folder(crate::rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the exported files"))),
-                             None,
-                             convert,
-                         );
-@@ -808,7 +808,7 @@ impl PdfCraftApp {
-             match &self.export_dir_override {
-                 Some(d) => write(self, std::path::PathBuf::from(d)),
-                 None => {
--                    self.ask_one(crate::pickers::Ask::Folder(rfd::AsyncFileDialog::new().set_title(title)), None, write);
-+                    self.ask_one(crate::pickers::Ask::Folder(crate::rfd::AsyncFileDialog::new().set_title(title)), None, write);
-                 }
-             }
-         }
-@@ -958,7 +958,7 @@ impl PdfCraftApp {
-                 Some(p) if extensions.iter().any(|e| p.ends_with(&format!(".{e}"))) => import(self, p.into()),
-                 Some(_) => {}
-                 None => {
--                    let dialog = rfd::AsyncFileDialog::new()
-+                    let dialog = crate::rfd::AsyncFileDialog::new()
-                         .add_filter_any_case(tl!("Comment and form data").to_string(), &extensions)
-                         .set_title(tl!("Import data").to_string());
-                     let target = self.active_ids().map(|(_, id)| id);
-@@ -998,7 +998,7 @@ impl PdfCraftApp {
-             match self.save_override.clone() {
-                 Some(p) => write(self, p.into()),
-                 None => {
--                    let dialog = rfd::AsyncFileDialog::new()
-+                    let dialog = crate::rfd::AsyncFileDialog::new()
-                         .set_title(tl!("Export").to_string())
-                         .add_filter_any_case(ext.to_uppercase(), &[ext])
-                         .set_file_name(format!("{stem}.{ext}"));
-@@ -1018,7 +1018,7 @@ impl PdfCraftApp {
-     pub fn merge_data_dialog(&mut self) {
-         #[cfg(not(target_arch = "wasm32"))]
-         {
--            let dialog = rfd::AsyncFileDialog::new()
-+            let dialog = crate::rfd::AsyncFileDialog::new()
-                 .set_title(tl!("Select data files to merge").to_string())
-                 .add_filter_any_case(tl!("Form data and PDF forms").to_string(), &["fdf", "xfdf", "pdf"]);
-             self.ask(crate::pickers::Ask::Files(dialog), None, |app, paths| {
-@@ -1063,7 +1063,7 @@ impl PdfCraftApp {
-             match self.save_override.clone() {
-                 Some(p) => write(self, p.into()),
-                 None => {
--                    let dialog = rfd::AsyncFileDialog::new()
-+                    let dialog = crate::rfd::AsyncFileDialog::new()
-                         .set_title(tl!("Save the spreadsheet").to_string())
-                         .add_filter_any_case("CSV", &["csv"])
-                         .set_file_name("report.csv");
-@@ -1106,7 +1106,7 @@ impl PdfCraftApp {
-                 Some(p) => write(self, p.into()),
-                 None => {
-                     let title = if comments { tl!("Export comments") } else { tl!("Export form data") };
--                    let d = rfd::AsyncFileDialog::new().set_title(title).set_file_name(format!("{stem}.xfdf"));
-+                    let d = crate::rfd::AsyncFileDialog::new().set_title(title).set_file_name(format!("{stem}.xfdf"));
-                     let d = if comments {
-                         d.add_filter_any_case("XFDF", &["xfdf"]).add_filter_any_case("FDF", &["fdf"])
-                     } else if xfa {
-diff --git a/crates/ui-egui/src/workflows/ocr_ui.rs b/crates/ui-egui/src/workflows/ocr_ui.rs
-index d5e6bcbb2..2af26a437 100644
---- a/crates/ui-egui/src/workflows/ocr_ui.rs
-+++ b/crates/ui-egui/src/workflows/ocr_ui.rs
-@@ -635,7 +635,7 @@ impl PdfCraftApp {
-         match self.export_dir_override.clone().or_else(|| self.ocr_draft.output_folder.clone()) {
-             Some(d) => self.ocr_files_into(files, settings, d.into()),
-             None => {
--                let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the searchable files").to_string());
-+                let dialog = crate::rfd::AsyncFileDialog::new().set_title(tl!("Choose a folder for the searchable files").to_string());
-                 self.ask_one(crate::pickers::Ask::Folder(dialog), None, move |app, dir| app.ocr_files_into(files, settings, dir));
-             }
-         }
-diff --git a/crates/ui-egui/src/workflows/ocr_verify.rs b/crates/ui-egui/src/workflows/ocr_verify.rs
-index a1c54a6d9..f0f9e22d8 100644
---- a/crates/ui-egui/src/workflows/ocr_verify.rs
-+++ b/crates/ui-egui/src/workflows/ocr_verify.rs
-@@ -2226,7 +2226,7 @@ fn save_editable(app: &mut PdfCraftApp, bytes: Arc<Vec<u8>>, name: String, doc:
-     }
-     #[cfg(not(target_arch = "wasm32"))]
-     {
--        let dialog = rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(&name);
-+        let dialog = crate::rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(&name);
-         app.ask_one(crate::pickers::Ask::Save(dialog), None, move |app, picked: std::path::PathBuf| {
-             if is_source(&picked, &source) {
-                 app.notify_tr("That is the source file; choose another destination");
-diff --git a/crates/ui-egui/src/workflows/print_ui.rs b/crates/ui-egui/src/workflows/print_ui.rs
-index 3ea2099a9..b6ec42c65 100644
---- a/crates/ui-egui/src/workflows/print_ui.rs
-+++ b/crates/ui-egui/src/workflows/print_ui.rs
-@@ -827,7 +827,7 @@ impl PdfCraftApp {
-             Some(p) => write(self, p.into()),
-             None => {
-                 let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
--                let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(format!("{stem} (print).pdf"));
-+                let dialog = crate::rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(format!("{stem} (print).pdf"));
-                 self.ask_one(crate::pickers::Ask::Save(dialog), None, move |app, path| {
-                     write(app, path);
-                 })

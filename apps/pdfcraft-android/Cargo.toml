@@ -22,6 +22,9 @@ crate-type = ["cdylib"]
 # the version android-activity itself depends on, so this unifies rather than compiling a second
 # layer.
 jni = "0.22"
+# The host file service this shell supplies (`src/files.rs`): `craft::host::{Files, PickRequest}`.
+# `craft-host` is a non-optional part of the facade, so no feature is needed for it.
+craft = { workspace = true }
 pdfcraft-ui-egui = { workspace = true }
 egui = { workspace = true }
 log = { workspace = true }

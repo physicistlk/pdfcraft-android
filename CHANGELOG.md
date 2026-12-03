@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-02 — Upstream 0.23.2
+
+| | |
+|---|---|
+| APK | `pdfcraft-0.23.2-arm64-v8a-20261202.apk` — sha256 `77d3b0327dbc076c8cb43485b4976e30e5a61acf1e46738ebe314d8ff2fa8c30` (built 2026-12-02, locally signed) |
+| Upstream pin | `1955e5635f37` — tag `v0.23.2` |
+| Package | `ai.storyteller.pdfcraft` — versionName `0.23.2`, versionCode `16783106`, minSdk 26, targetSdk 35 |
+| ABI | `arm64-v8a` only |
+| ELF page alignment | `0x4000` (16 KB) — Android 16 compatible |
+
+### Changed
+- Re-ported to upstream `0.23.2` (major bump). Port patch re-applied against the new tag and
+  regenerated; the port keeps file pickers, share intents, clipboard, text input/IME and mouse
+  buttons, plus the vendor/winit physical-mouse fix (an external mouse's right button is a real
+  secondary click).
+
 ## 2026-11-27 — Re-port to upstream v0.22.0
 
 | | |
