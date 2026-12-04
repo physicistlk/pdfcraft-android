@@ -166,6 +166,24 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         "PdfCraft",
         options,
         Box::new(|cc| {
+            // Install the craft-ui runtime, exactly as the desktop shell's `install_runtime` does
+            // in its `app_creator`. The runtime holds the command registry, the window system and
+            // the per-frame `FrameInput`/`FrameOutput`; without it the UI still paints (its widgets
+            // read default state) but every click and tap fires a command nothing handles, which
+            // reads on a tablet as "the UI does not respond to touch". `install_headless` in the
+            // sibling ports uses the same `ShellInfo::default()` + window-system pair off the
+            // desktop, so the browser build proves the shape works without a native frame.
+            {
+                let windows = Arc::new(craft::window::system::SystemWindows);
+                let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), windows)
+                    .app_id("ai.storyteller.pdfcraft");
+                craft::ui::shell::embed::install(
+                    &cc.egui_ctx,
+                    spec,
+                    &pdfcraft_ui_egui::fonts::ui_fonts(pdfcraft_ui_egui::i18n::Lang::EN),
+                )
+                .expect("the craft-ui runtime installs on a fresh context");
+            }
             // The file service is ours (the picker this crate draws), the clipboard is the
             // platform's, and AutoRecover lives in the app's own data folder: unsaved documents
             // are written there and offered back after the app is killed, which is the normal way

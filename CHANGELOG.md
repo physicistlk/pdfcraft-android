@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-04 — Touch input fix (same upstream 0.23.2)
+
+| | |
+|---|---|
+| APK | `pdfcraft-0.23.2-arm64-v8a-20261204.apk` — sha256 `2761703fdd211e43f0fbbb9276ee425fa01b1928f4db80c77fec9d78698b8095` (built 2026-12-04, locally signed) |
+| Upstream pin | `1955e5635f37` — tag `v0.23.2` (unchanged) |
+| Package | `ai.storyteller.pdfcraft` — versionName `0.23.2`, versionCode `16783106`, minSdk 26, targetSdk 35 |
+| ABI | `arm64-v8a` only |
+| ELF page alignment | `0x4000` (16 KB) — Android 16 compatible |
+
+### Fixed
+- **The interface ignored every tap.** PdfCraft 0.23 hosts the craft-ui runtime through
+  `craft::ui::shell::embed`: the desktop shell calls `embed::install` once in its `app_creator`
+  and the app then feeds the runtime from `raw_input_hook` (`embed::before_input`) and `ui`
+  (`embed::before_ui`). The Android shell called neither `install` nor anything else that
+  registers the runtime, so the window painted from default state but every click and tap fired a
+  command nothing handled — a UI that looked right and answered nothing. The shell now installs
+  the runtime in its `app_creator`, with the same `ShellInfo`/`SystemWindows` pair the sibling
+  ports use and the desktop's `app_id`.
+- Verified on the tablet: the Edit menu opens and closes, `Open file` opens the in-app picker,
+  the folder chips (`Download`, `App folders`) list real files, Cancel closes it, and the process
+  stays up with no panic in logcat.
+
 ## 2026-12-02 — Upstream 0.23.2
 
 | | |

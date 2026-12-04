@@ -8,10 +8,10 @@ and egui interface, packaged as a NativeActivity APK for sideloading on arm64 de
 | Upstream project | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) — Apache-2.0 OR MIT |
 | Pinned commit | `1955e5635f37` (upstream version `0.23.2`) — was `ac140f809` (`0.22.0`) |
 | Android package | `ai.storyteller.pdfcraft` |
-| Current APK | `pdfcraft-0.23.2-arm64-v8a-20261202.apk` — 85.5 MiB, arm64-v8a, signed (local build, 2026-12-02) |
-| APK sha256 | `77d3b0327dbc076c8cb43485b4976e30e5a61acf1e46738ebe314d8ff2fa8c30` |
+| Current APK | `pdfcraft-0.23.2-arm64-v8a-20261204.apk` — 85.8 MiB, arm64-v8a, signed (local build, 2026-12-04) |
+| APK sha256 | `2761703fdd211e43f0fbbb9276ee425fa01b1928f4db80c77fec9d78698b8095` |
 | Upstream files changed | 11 files (1 of them new: `android_clipboard.rs`) — see [`patches/`](patches/); the patched `vendor/winit/` and `vendor/rfd/` are shipped as directories, not in the patch |
-| New port crate | `apps/pdfcraft-android/` — 2050 lines of Rust plus resources |
+| New port crate | `apps/pdfcraft-android/` — 2136 lines of Rust plus resources |
 
 ## What this repository is
 
@@ -59,7 +59,7 @@ on the `.so` inside the APK.
 ## Install
 
 ```bash
-adb install -r pdfcraft-0.23.2-arm64-v8a-20261202.apk
+adb install -r pdfcraft-0.23.2-arm64-v8a-20261204.apk
 ```
 or copy the APK to the device and open it (installing from unknown sources must be allowed).
 
